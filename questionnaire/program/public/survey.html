@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>问卷作答</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <p class="eyebrow">Crowdsourced Testing Feedback Survey</p>
+        <h1>问卷作答</h1>
+        <p class="lead">
+          请根据你当时完成众包测试任务、阅读系统反馈并进行修改时的真实感受填写问卷。
+        </p>
+      </section>
+
+      <form id="survey-form" class="form card">
+        <div class="step-indicator">
+          <span id="step-text">第 1 / 10 部分</span>
+          <div class="step-progress"><div id="step-progress-bar"></div></div>
+        </div>
+
+        <section class="section-block form-step" data-step="2">
+          <h2>二、背景信息</h2>
+          <div class="field">
+            <span>你参与众包测试的时间有多久</span>
+            <div class="choice-group">
+              <label><input type="radio" name="crowd_testing_duration" value="少于3个月" required />少于3个月</label>
+              <label><input type="radio" name="crowd_testing_duration" value="3-6个月" />3-6个月</label>
+              <label><input type="radio" name="crowd_testing_duration" value="6-12个月" />6-12个月</label>
+              <label><input type="radio" name="crowd_testing_duration" value="1年以上" />1年以上</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你在撰写测试用例方面的经验水平更接近以下哪种情况？</span>
+            <div class="choice-group">
+              <label><input type="radio" name="has_testcase_experience" value="具备基础经验，能够完成基本测试用例编写" required />具备基础经验，能够完成基本测试用例编写</label>
+              <label><input type="radio" name="has_testcase_experience" value="有一定实践经验，能够较独立地设计测试用例" />有一定实践经验，能够较独立地设计测试用例</label>
+              <label><input type="radio" name="has_testcase_experience" value="有较多实践经验，能够较熟练地设计较完整的测试用例" />有较多实践经验，能够较熟练地设计较完整的测试用例</label>
+              <label><input type="radio" name="has_testcase_experience" value="经验较丰富，能够系统性地组织和优化测试用例设计" />经验较丰富，能够系统性地组织和优化测试用例设计</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你在提交缺陷报告方面的经验水平更接近以下哪种情况？</span>
+            <div class="choice-group">
+              <label><input type="radio" name="has_bugreport_experience" value="具备基础经验，能够完成基本缺陷报告填写" required />具备基础经验，能够完成基本缺陷报告填写</label>
+              <label><input type="radio" name="has_bugreport_experience" value="有一定实践经验，能够较独立地提交缺陷报告" />有一定实践经验，能够较独立地提交缺陷报告</label>
+              <label><input type="radio" name="has_bugreport_experience" value="有较多实践经验，能够较熟练地撰写较完整的缺陷报告" />有较多实践经验，能够较熟练地撰写较完整的缺陷报告</label>
+              <label><input type="radio" name="has_bugreport_experience" value="经验较丰富，能够清晰、完整地组织缺陷复现与描述" />经验较丰富，能够清晰、完整地组织缺陷复现与描述</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你过去在众包测试任务中接触过哪些类型的系统？可多选。</span>
+            <div class="choice-group checkbox-group">
+              <label><input type="checkbox" name="past_task_types" value="管理信息系统（如超市管理、教务、图书管理）" />管理信息系统（如超市管理、教务、图书管理）</label>
+              <label><input type="checkbox" name="past_task_types" value="电商/购物系统（如网上商城、订单支付）" />电商/购物系统（如网上商城、订单支付）</label>
+              <label><input type="checkbox" name="past_task_types" value="工具/效率类应用（如待办、日程、笔记）" />工具/效率类应用（如待办、日程、笔记）</label>
+              <label><input type="checkbox" name="past_task_types" value="学习/教育类系统（如课程平台、题库系统）" />学习/教育类系统（如课程平台、题库系统）</label>
+              <label><input type="checkbox" name="past_task_types" value="社交/内容类系统（如论坛、社区）" />社交/内容类系统（如论坛、社区）</label>
+              <label><input type="checkbox" name="past_task_types" value="生活服务类系统（如预约、校园服务）" />生活服务类系统（如预约、校园服务）</label>
+              <label><input type="checkbox" name="past_task_types" value="Web 网站类系统" />Web 网站类系统</label>
+              <label><input type="checkbox" name="past_task_types" value="Android 移动应用" />Android 移动应用</label>
+              <label><input type="checkbox" name="past_task_types" value="其他" />其他</label>
+            </div>
+            <input type="text" name="past_task_types_other" placeholder="如选择其他，请补充填写" />
+          </div>
+        </section>
+
+        <section class="section-block form-step" data-step="3">
+          <h2>三、软件测试课程或训练背景</h2>
+          <div class="field">
+            <span>你是否系统学习过软件测试相关课程</span>
+            <div class="choice-group">
+              <label><input type="radio" name="learned_testing_courses" value="是" required />是</label>
+              <label><input type="radio" name="learned_testing_courses" value="否" />否</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你接受过的测试用例设计训练更接近以下哪种情况？</span>
+            <div class="choice-group">
+              <label><input type="radio" name="trained_testcase_design" value="没有接受过相关训练" required />没有接受过相关训练</label>
+              <label><input type="radio" name="trained_testcase_design" value="接受过少量课堂讲解或示例说明" />接受过少量课堂讲解或示例说明</label>
+              <label><input type="radio" name="trained_testcase_design" value="接受过较系统的课程训练，并完成过相关练习" />接受过较系统的课程训练，并完成过相关练习</label>
+              <label><input type="radio" name="trained_testcase_design" value="接受过较系统训练，并在多次任务中实际应用过" />接受过较系统训练，并在多次任务中实际应用过</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你接受过的缺陷报告撰写训练更接近以下哪种情况？</span>
+            <div class="choice-group">
+              <label><input type="radio" name="trained_bugreport_writing" value="没有接受过相关训练" required />没有接受过相关训练</label>
+              <label><input type="radio" name="trained_bugreport_writing" value="接受过少量课堂讲解或示例说明" />接受过少量课堂讲解或示例说明</label>
+              <label><input type="radio" name="trained_bugreport_writing" value="接受过较系统的课程训练，并完成过相关练习" />接受过较系统的课程训练，并完成过相关练习</label>
+              <label><input type="radio" name="trained_bugreport_writing" value="接受过较系统训练，并在多次任务中实际应用过" />接受过较系统训练，并在多次任务中实际应用过</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你对“根据需求文档设计测试”的熟悉程度如何</span>
+            <div class="choice-group">
+              <label><input type="radio" name="req_based_testing_familiarity" value="1 非常不熟悉" required />1 非常不熟悉</label>
+              <label><input type="radio" name="req_based_testing_familiarity" value="2 不熟悉" />2 不熟悉</label>
+              <label><input type="radio" name="req_based_testing_familiarity" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="req_based_testing_familiarity" value="4 熟悉" />4 熟悉</label>
+              <label><input type="radio" name="req_based_testing_familiarity" value="5 非常熟悉" />5 非常熟悉</label>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-block form-step" data-step="4">
+          <h2>四、软件开发/编程背景</h2>
+          <div class="field">
+            <span>你是否有编程经验</span>
+            <div class="choice-group">
+              <label><input type="radio" name="has_programming_experience" value="有" required />有</label>
+              <label><input type="radio" name="has_programming_experience" value="没有" />没有</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你的主要编程经验时长大约多久</span>
+            <div class="choice-group">
+              <label><input type="radio" name="programming_experience_duration" value="无编程经验" required />无编程经验</label>
+              <label><input type="radio" name="programming_experience_duration" value="少于6个月" />少于6个月</label>
+              <label><input type="radio" name="programming_experience_duration" value="6-12个月" />6-12个月</label>
+              <label><input type="radio" name="programming_experience_duration" value="1-2年" />1-2年</label>
+              <label><input type="radio" name="programming_experience_duration" value="2年以上" />2年以上</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你是否参与过软件项目开发</span>
+            <div class="choice-group">
+              <label><input type="radio" name="joined_software_projects" value="是" required />是</label>
+              <label><input type="radio" name="joined_software_projects" value="否" />否</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你是否有 Web 系统或 Android 应用的使用/开发经验</span>
+            <div class="choice-group">
+              <label><input type="radio" name="web_android_experience" value="主要是使用经验" required />主要是使用经验</label>
+              <label><input type="radio" name="web_android_experience" value="既有使用也有开发经验" />既有使用也有开发经验</label>
+              <label><input type="radio" name="web_android_experience" value="几乎没有相关经验" />几乎没有相关经验</label>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-block form-step" data-step="5">
+          <h2>五、AI 工具使用情况</h2>
+          <div class="field">
+            <span>平时在学习、写作或软件相关任务中，你使用 AI 工具的频率更接近以下哪种情况？</span>
+            <div class="choice-group">
+              <label><input type="radio" name="daily_ai_usage" value="从不" required />从不</label>
+              <label><input type="radio" name="daily_ai_usage" value="偶尔" />偶尔</label>
+              <label><input type="radio" name="daily_ai_usage" value="经常" />经常</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>在<span class="question-emphasis">当时这四个阶段的任务的过程中</span>，你是否使用过除系统反馈之外的其他 AI 工具？</span>
+            <div class="choice-group">
+              <label><input type="radio" name="other_ai_usage" value="没有用过，基本上都是自己编写" required />1、没有用过，基本上都是自己编写</label>
+              <label><input type="radio" name="other_ai_usage" value="偶尔有几个部分使用AI辅助编写" />2、偶尔有几个部分使用AI辅助编写</label>
+              <label><input type="radio" name="other_ai_usage" value="在四个阶段的任务中，经常使用AI辅助编写内容" />3、在四个阶段的任务中，经常使用AI辅助编写内容</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>如果你使用过其他 AI 工具，它们主要用于哪些方面？可多选。</span>
+            <div class="choice-group checkbox-group">
+              <label><input type="checkbox" name="other_ai_purposes" value="理解需求" />理解需求</label>
+              <label><input type="checkbox" name="other_ai_purposes" value="理解系统功能或页面流程" />理解系统功能或页面流程</label>
+              <label><input type="checkbox" name="other_ai_purposes" value="梳理测试思路" />梳理测试思路</label>
+              <label><input type="checkbox" name="other_ai_purposes" value="生成测试点" />生成测试点</label>
+              <label><input type="checkbox" name="other_ai_purposes" value="补充测试步骤或预期结果" />补充测试步骤或预期结果</label>
+              <label><input type="checkbox" name="other_ai_purposes" value="润色测试用例或报告文本" />润色测试用例或报告文本</label>
+              <label><input type="checkbox" name="other_ai_purposes" value="帮助撰写或完善缺陷报告" />帮助撰写或完善缺陷报告</label>
+              <label><input type="checkbox" name="other_ai_purposes" value="其他" />其他</label>
+            </div>
+            <input type="text" name="other_ai_purposes_other" placeholder="如选择其他，请补充填写" />
+          </div>
+
+          <div class="field">
+            <span>这些 AI 工具对你最终提交内容的实际影响程度如何？</span>
+            <div class="choice-group">
+              <label><input type="radio" name="other_ai_impact" value="无明显影响" required />无明显影响</label>
+              <label><input type="radio" name="other_ai_impact" value="有少量参考作用" />有少量参考作用</label>
+              <label><input type="radio" name="other_ai_impact" value="有较明显帮助" />有较明显帮助</label>
+              <label><input type="radio" name="other_ai_impact" value="对最终提交影响较大" />对最终提交影响较大</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你主要使用过哪些 AI 工具？可多选。</span>
+            <div class="choice-group checkbox-group">
+              <label><input type="checkbox" name="ai_tools_used" value="豆包" />豆包</label>
+              <label><input type="checkbox" name="ai_tools_used" value="Kimi" />Kimi</label>
+              <label><input type="checkbox" name="ai_tools_used" value="DeepSeek" />DeepSeek</label>
+              <label><input type="checkbox" name="ai_tools_used" value="智谱GLM" />智谱GLM</label>
+              <label><input type="checkbox" name="ai_tools_used" value="ChatGPT" />ChatGPT</label>
+              <label><input type="checkbox" name="ai_tools_used" value="Gemini" />Gemini</label>
+              <label><input type="checkbox" name="ai_tools_used" value="千问" />千问</label>
+              <label><input type="checkbox" name="ai_tools_used" value="Claude" />Claude</label>
+              <label><input type="checkbox" name="ai_tools_used" value="其他" />其他</label>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-block form-step" data-step="6">
+          <h2>六、对自动反馈的先验经验</h2>
+          <div class="field">
+            <span>在这次任务之前，你是否接触过自动评分或自动反馈系统</span>
+            <div class="choice-group">
+              <label><input type="radio" name="used_auto_feedback_before" value="是" required />是</label>
+              <label><input type="radio" name="used_auto_feedback_before" value="否" />否</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>在这次任务之前，你是否习惯根据别人给出的评语修改自己的测试用例或报告</span>
+            <div class="choice-group">
+              <label><input type="radio" name="used_review_comments_before" value="是" required />是</label>
+              <label><input type="radio" name="used_review_comments_before" value="否" />否</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你是否曾经使用过 AI 工具提供的修改建议</span>
+            <div class="choice-group">
+              <label><input type="radio" name="used_ai_revision_suggestions_before" value="是" required />是</label>
+              <label><input type="radio" name="used_ai_revision_suggestions_before" value="否" />否</label>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-block form-step" data-step="7">
+          <h2>七、任务投入程度</h2>
+          <div class="field">
+            <span>你在这些任务中整体投入程度如何</span>
+            <div class="choice-group">
+              <label><input type="radio" name="task_engagement_level" value="1 很低" required />1 很低</label>
+              <label><input type="radio" name="task_engagement_level" value="2 较低" />2 较低</label>
+              <label><input type="radio" name="task_engagement_level" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="task_engagement_level" value="4 较高" />4 较高</label>
+              <label><input type="radio" name="task_engagement_level" value="5 很高" />5 很高</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你是否认真阅读了需求文档</span>
+            <div class="choice-group">
+              <label><input type="radio" name="read_requirements_carefully" value="1 完全没有" required />1 完全没有</label>
+              <label><input type="radio" name="read_requirements_carefully" value="2 较少" />2 较少</label>
+              <label><input type="radio" name="read_requirements_carefully" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="read_requirements_carefully" value="4 比较认真" />4 比较认真</label>
+              <label><input type="radio" name="read_requirements_carefully" value="5 非常认真" />5 非常认真</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你在收到反馈后，是否仔细阅读了反馈内容</span>
+            <div class="choice-group">
+              <label><input type="radio" name="read_feedback_carefully" value="1 完全没有" required />1 完全没有</label>
+              <label><input type="radio" name="read_feedback_carefully" value="2 较少" />2 较少</label>
+              <label><input type="radio" name="read_feedback_carefully" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="read_feedback_carefully" value="4 比较认真" />4 比较认真</label>
+              <label><input type="radio" name="read_feedback_carefully" value="5 非常认真" />5 非常认真</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你修改报告时，主要是局部修改还是系统性重构</span>
+            <div class="choice-group">
+              <label><input type="radio" name="revision_scope" value="主要是局部修改" required />主要是局部修改</label>
+              <label><input type="radio" name="revision_scope" value="局部修改与整体调整都有" />局部修改与整体调整都有</label>
+              <label><input type="radio" name="revision_scope" value="更偏向系统性重构" />更偏向系统性重构</label>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-block form-step" data-step="8">
+          <h2>八、需求文档使用习惯与系统熟悉度</h2>
+          <div class="field">
+            <span>在完成任务时，你是否主要依据需求文档设计测试</span>
+            <div class="choice-group">
+              <label><input type="radio" name="design_based_on_requirements" value="1 完全不是" required />1 完全不是</label>
+              <label><input type="radio" name="design_based_on_requirements" value="2 不太是" />2 不太是</label>
+              <label><input type="radio" name="design_based_on_requirements" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="design_based_on_requirements" value="4 比较是" />4 比较是</label>
+              <label><input type="radio" name="design_based_on_requirements" value="5 完全是" />5 完全是</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你通常会把需求拆分成功能点后再设计测试吗</span>
+            <div class="choice-group">
+              <label><input type="radio" name="split_requirements_into_points" value="1 从不" required />1 从不</label>
+              <label><input type="radio" name="split_requirements_into_points" value="2 很少" />2 很少</label>
+              <label><input type="radio" name="split_requirements_into_points" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="split_requirements_into_points" value="4 经常" />4 经常</label>
+              <label><input type="radio" name="split_requirements_into_points" value="5 总是" />5 总是</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你在阅读需求文档时是否会特别关注功能覆盖完整性</span>
+            <div class="choice-group">
+              <label><input type="radio" name="focus_on_coverage_completeness" value="1 完全不会" required />1 完全不会</label>
+              <label><input type="radio" name="focus_on_coverage_completeness" value="2 不太会" />2 不太会</label>
+              <label><input type="radio" name="focus_on_coverage_completeness" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="focus_on_coverage_completeness" value="4 比较会" />4 比较会</label>
+              <label><input type="radio" name="focus_on_coverage_completeness" value="5 非常会" />5 非常会</label>
+            </div>
+          </div>
+
+          <h3>对三类系统的熟悉程度</h3>
+          <p class="legend">评分说明：1 = 非常不熟悉，5 = 非常熟悉</p>
+          <div id="familiarity-container"></div>
+        </section>
+
+        <section class="section-block form-step" data-step="9">
+          <h2>九、报告写作自评与对系统反馈的看法</h2>
+          <div class="field">
+            <span>你认为自己在任务前的测试用例编写能力如何</span>
+            <div class="choice-group">
+              <label><input type="radio" name="self_eval_testcase_writing" value="1 很弱" required />1 很弱</label>
+              <label><input type="radio" name="self_eval_testcase_writing" value="2 较弱" />2 较弱</label>
+              <label><input type="radio" name="self_eval_testcase_writing" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="self_eval_testcase_writing" value="4 较强" />4 较强</label>
+              <label><input type="radio" name="self_eval_testcase_writing" value="5 很强" />5 很强</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你认为自己在任务前的缺陷报告撰写能力如何</span>
+            <div class="choice-group">
+              <label><input type="radio" name="self_eval_bugreport_writing" value="1 很弱" required />1 很弱</label>
+              <label><input type="radio" name="self_eval_bugreport_writing" value="2 较弱" />2 较弱</label>
+              <label><input type="radio" name="self_eval_bugreport_writing" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="self_eval_bugreport_writing" value="4 较强" />4 较强</label>
+              <label><input type="radio" name="self_eval_bugreport_writing" value="5 很强" />5 很强</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>你认为自己在覆盖需求功能点方面的能力如何</span>
+            <div class="choice-group">
+              <label><input type="radio" name="self_eval_requirement_coverage" value="1 很弱" required />1 很弱</label>
+              <label><input type="radio" name="self_eval_requirement_coverage" value="2 较弱" />2 较弱</label>
+              <label><input type="radio" name="self_eval_requirement_coverage" value="3 一般" />3 一般</label>
+              <label><input type="radio" name="self_eval_requirement_coverage" value="4 较强" />4 较强</label>
+              <label><input type="radio" name="self_eval_requirement_coverage" value="5 很强" />5 很强</label>
+            </div>
+          </div>
+
+          <h3>你对系统反馈的看法</h3>
+          <p class="legend">评分说明：1 = 非常不同意，5 = 非常同意</p>
+          <div id="likert-container"></div>
+        </section>
+
+        <section class="section-block form-step" data-step="10">
+          <h2>十、补充问题</h2>
+          <p class="legend">下面几题为了便于填写，先选择最接近的选项即可；如果时间允许，也欢迎补充一两句话说明。</p>
+
+          <div class="field">
+            <span>你认为系统反馈中最有帮助的部分是什么？可多选。</span>
+            <div class="choice-group checkbox-group">
+              <label><input type="checkbox" name="helpful_parts" value="指出报告中表达不清楚的地方" />指出报告中表达不清楚的地方</label>
+              <label><input type="checkbox" name="helpful_parts" value="提醒遗漏的需求功能点" />提醒遗漏的需求功能点</label>
+              <label><input type="checkbox" name="helpful_parts" value="帮助补充测试步骤或预期结果" />帮助补充测试步骤或预期结果</label>
+              <label><input type="checkbox" name="helpful_parts" value="帮助改进缺陷报告的复现描述" />帮助改进缺陷报告的复现描述</label>
+              <label><input type="checkbox" name="helpful_parts" value="帮助更系统地检查覆盖情况" />帮助更系统地检查覆盖情况</label>
+              <label><input type="checkbox" name="helpful_parts" value="其他" />其他</label>
+            </div>
+            <input type="text" name="helpful_parts_other" placeholder="如有需要，请补充说明原因或举例" />
+          </div>
+
+          <div class="field">
+            <span>你认为系统反馈中哪些方面最容易让你感到困惑或不容易执行？可多选。</span>
+            <div class="choice-group checkbox-group">
+              <label><input type="checkbox" name="confusing_parts" value="某些建议太笼统，不够具体" />某些建议太笼统，不够具体</label>
+              <label><input type="checkbox" name="confusing_parts" value="某些反馈与我的理解不一致" />某些反馈与我的理解不一致</label>
+              <label><input type="checkbox" name="confusing_parts" value="有些覆盖提醒不容易落实到具体测试点" />有些覆盖提醒不容易落实到具体测试点</label>
+              <label><input type="checkbox" name="confusing_parts" value="有些修改建议会增加较多工作量" />有些修改建议会增加较多工作量</label>
+              <label><input type="checkbox" name="confusing_parts" value="我基本没有遇到明显困惑" />我基本没有遇到明显困惑</label>
+              <label><input type="checkbox" name="confusing_parts" value="其他" />其他</label>
+            </div>
+            <input type="text" name="confusing_parts_other" placeholder="如有需要，请补充说明" />
+          </div>
+
+          <div class="field">
+            <span>在后续任务中，你主要沿用了哪些做法？可多选。</span>
+            <div class="choice-group checkbox-group">
+              <label><input type="checkbox" name="transfer_parts" value="更注意测试步骤是否清楚完整" />更注意测试步骤是否清楚完整</label>
+              <label><input type="checkbox" name="transfer_parts" value="更注意预期结果是否明确" />更注意预期结果是否明确</label>
+              <label><input type="checkbox" name="transfer_parts" value="更注意缺陷复现信息是否充分" />更注意缺陷复现信息是否充分</label>
+              <label><input type="checkbox" name="transfer_parts" value="更注意根据需求文档检查覆盖情况" />更注意根据需求文档检查覆盖情况</label>
+              <label><input type="checkbox" name="transfer_parts" value="更习惯先拆分功能点再设计测试" />更习惯先拆分功能点再设计测试</label>
+              <label><input type="checkbox" name="transfer_parts" value="没有明显沿用" />没有明显沿用</label>
+              <label><input type="checkbox" name="transfer_parts" value="其他" />其他</label>
+            </div>
+            <input type="text" name="transfer_parts_other" placeholder="如有需要，请举一个你实际采用过的例子" />
+          </div>
+
+          <div class="field">
+            <span>如果后续继续使用这类反馈系统，你最希望优先改进哪些方面？可多选。</span>
+            <div class="choice-group checkbox-group">
+              <label><input type="checkbox" name="improve_parts" value="反馈更具体" />反馈更具体</label>
+              <label><input type="checkbox" name="improve_parts" value="反馈更准确" />反馈更准确</label>
+              <label><input type="checkbox" name="improve_parts" value="反馈更简洁" />反馈更简洁</label>
+              <label><input type="checkbox" name="improve_parts" value="更清楚说明为什么这样修改" />更清楚说明为什么这样修改</label>
+              <label><input type="checkbox" name="improve_parts" value="更好地区分严重问题和一般问题" />更好地区分严重问题和一般问题</label>
+              <label><input type="checkbox" name="improve_parts" value="更贴近实际测试任务场景" />更贴近实际测试任务场景</label>
+              <label><input type="checkbox" name="improve_parts" value="我认为当前已经比较够用" />我认为当前已经比较够用</label>
+              <label><input type="checkbox" name="improve_parts" value="其他" />其他</label>
+            </div>
+            <input type="text" name="improve_parts_other" placeholder="如有需要，请补充你的建议" />
+          </div>
+
+        </section>
+
+        <div class="step-actions">
+          <button type="button" id="prev-btn" class="secondary-btn hidden">上一部分</button>
+          <button type="button" id="next-btn" class="secondary-btn">下一部分</button>
+          <button type="submit" id="submit-btn" class="hidden">提交问卷</button>
+        </div>
+
+        <div class="actions compact">
+          <p id="form-status" class="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+  </html>

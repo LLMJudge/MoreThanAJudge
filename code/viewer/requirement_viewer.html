@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>需求树查看器</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --muted: #9ca3af;
+      --text: #e5e7eb;
+      --accent: #60a5fa;
+      --border: #1f2937;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans";
+    }
+    header {
+      position: sticky; top: 0; z-index: 10; background: #0b1220; border-bottom: 1px solid var(--border);
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 14px 16px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    label { font-size: 12px; color: var(--muted); }
+    input[type="text"], input[type="number"] {
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    }
+    button { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0b1b2f; color: var(--text); cursor: pointer; }
+    button.primary { background: #0a2a17; border-color: #12351f; }
+    button.primary:hover { background: #0d3b21; }
+    main { max-width: 1200px; margin: 16px auto; padding: 0 16px 24px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .panel header { background: transparent; border-bottom: 1px solid var(--border); padding: 10px 16px; font-weight: 600; }
+    .panel-body { padding: 12px 14px; }
+    .hint { color: var(--muted); font-size: 12px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+    .toolbar .spacer { flex: 1; }
+
+    /* 树样式 */
+    .tree ul { list-style: none; padding-left: 18px; margin: 0; }
+    .tree li { margin: 4px 0; }
+    .node { display: inline-flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; }
+    .toggle { cursor: pointer; color: var(--accent); font-weight: 700; width: 16px; display: inline-block; text-align: center; }
+    .name { font-weight: 500; }
+    .meta { font-size: 11px; color: var(--muted); }
+    .badge { font-size: 11px; color: #dbeafe; background: #0b3b70; border: 1px solid #0b4b90; padding: 0 6px; border-radius: 999px; }
+    .path { font-size: 11px; color: #93c5fd; }
+    code { color: #a7f3d0; }
+    /* ECharts 容器高度 */
+    #graphMount { height: 760px; }
+    /* 评估摘要样式 */
+    .adequacy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .tester-card { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .tester-card header { padding: 10px 14px; background: #111827; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .tester-card h4 { margin: 0; font-size: 14px; }
+    .tester-card .coverage { font-weight: 700; font-size: 16px; color: var(--accent); }
+    .tester-card .card-body { padding: 12px 14px; font-size: 12px; }
+    .tester-card h5 { margin: 10px 0 6px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    .tester-card .feedback { white-space: pre-wrap; line-height: 1.6; color: var(--text); }
+    .node-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; margin: 0; }
+    .node-list li { background: #1e293b; color: #94a3b8; padding: 2px 8px; border-radius: 4px; font-family: monospace; margin-bottom: 4px; }
+    .node-list.covered li { background: #064e3b; color: #a7f3d0; }
+    .node-list.uncovered li { background: #7f1d1d; color: #fecaca; }
+    /* Modal 样式 */
+    .modal-backdrop {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(10, 20, 30, 0.7);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    .modal-content {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 90%; max-width: 680px;
+      max-height: 80vh;
+      display: flex; flex-direction: column;
+    }
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-header h4 { margin: 0; font-size: 14px; }
+    .modal-close { font-size: 24px; font-weight: 700; cursor: pointer; color: var(--muted); }
+    .modal-body { padding: 16px; overflow-y: auto; line-height: 1.7; font-size: 13px; white-space: pre-wrap; }
+    .read-more {
+      color: var(--accent); cursor: pointer; font-size: 12px;
+      margin-top: 4px; display: inline-block; background: none; border: none; padding: 0;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script>
+    async function fetchJSON(path) {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`加载失败: ${path} (${res.status})`);
+      return res.json();
+    }
+
+    function createEl(tag, opts = {}) {
+      const el = document.createElement(tag);
+      if (opts.className) el.className = opts.className;
+      if (opts.text) el.textContent = opts.text;
+      if (opts.html) el.innerHTML = opts.html;
+      if (opts.attrs) Object.entries(opts.attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    }
+
+    // 识别需求树“字典映射”格式（各节点以 ID 为 key，包含 node_id / children_ids 等）
+    function isRequirementMapFormat(data) {
+      if (!data || Array.isArray(data) || typeof data !== 'object') return false;
+      const values = Object.values(data);
+      if (!values.length) return false;
+      return values.some(v => v && typeof v === 'object' && 'node_id' in v && 'children_ids' in v);
+    }
+
+    function convertRequirementMapToTree(mapObj) {
+      const items = Object.values(mapObj).filter(v => v && typeof v === 'object');
+      const roots = items.filter(v => v.parent_id === null || v.parent_id === undefined);
+
+      function buildNode(id, depth) {
+        const src = mapObj[id];
+        if (!src) return { node_id: String(id), name: String(id), level: depth, children: [] };
+        const children = (src.children_ids || []).map(cid => buildNode(cid, depth + 1));
+        return {
+          node_id: src.node_id,
+          name: src.description || src.node_id || '(未命名)',
+          level: depth,
+          children,
+          path: src.path || ''
+        };
+      }
+
+      const children = roots.map(r => buildNode(r.node_id, 1));
+      return { node_id: 'ROOT', name: '需求树', level: 0, children };
+    }
+
+    function normalizeTreeData(raw) {
+      if (raw && typeof raw === 'object' && !Array.isArray(raw) && Array.isArray(raw.children)) return raw;
+      if (isRequirementMapFormat(raw)) return convertRequirementMapToTree(raw);
+      return raw;
+    }
+
+    function renderTreeNode(node, container) {
+      const li = createEl('li');
+      const title = createEl('div', { className: 'node' });
+      const toggle = createEl('span', { className: 'toggle', text: (node.children && node.children.length ? '▸' : '·') });
+      const name = createEl('span', { className: 'name', text: node.name || '(未命名)' });
+      const meta = createEl('span', { className: 'meta', text: `L${node.level}` });
+      const badge = createEl('span', { className: 'badge', text: `children:${(node.children||[]).length}` });
+      title.append(toggle, name, meta, badge);
+      
+      // 附加 ID 和路径
+      if (node.node_id && node.node_id !== 'ROOT') {
+        const idEl = createEl('span', { className: 'meta', html: `ID: <code>${node.node_id}</code>` });
+        title.appendChild(idEl);
+      }
+      if (node.path) {
+        const pathEl = createEl('span', { className: 'path', text: node.path });
+        title.appendChild(pathEl);
+      }
+
+      li.appendChild(title);
+
+      const childrenWrap = createEl('ul');
+      childrenWrap.style.display = 'none';
+
+      (node.children || []).forEach(child => renderTreeNode(child, childrenWrap));
+      if ((node.children || []).length) li.appendChild(childrenWrap);
+
+      toggle.addEventListener('click', () => {
+        if (!(node.children && node.children.length)) return;
+        const collapsed = childrenWrap.style.display === 'none';
+        childrenWrap.style.display = collapsed ? 'block' : 'none';
+        toggle.textContent = collapsed ? '▾' : '▸';
+      });
+
+      container.appendChild(li);
+    }
+
+    function renderTree(root) {
+      const wrap = createEl('div', { className: 'tree' });
+      const ul = createEl('ul');
+      renderTreeNode(root, ul);
+      wrap.appendChild(ul);
+      return wrap;
+    }
+
+    function walk(node, visit) {
+      visit(node);
+      (node.children||[]).forEach(c => walk(c, visit));
+    }
+
+    function expandCollapseAll(mount, expand) {
+      const toggles = mount.querySelectorAll('.toggle');
+      toggles.forEach(t => {
+        if (t.textContent === '·') return; // 叶子
+        const li = t.closest('li');
+        const ul = li && li.querySelector(':scope > ul');
+        if (!ul) return;
+        const isCollapsed = ul.style.display === 'none';
+        if (expand && isCollapsed) { ul.style.display = 'block'; t.textContent = '▾'; }
+        if (!expand && !isCollapsed) { ul.style.display = 'none'; t.textContent = '▸'; }
+      });
+    }
+
+    function expandToLevel(mount, level) {
+      const toggles = mount.querySelectorAll('.toggle');
+      toggles.forEach(t => {
+        if (t.textContent === '·') return;
+        const nodeEl = t.parentElement;
+        const meta = nodeEl && nodeEl.querySelector('.meta');
+        if (!meta) return;
+        const m = /L(\d+)/.exec(meta.textContent||'');
+        if (!m) return;
+        const l = parseInt(m[1], 10) || 0;
+        const li = t.closest('li');
+        const ul = li && li.querySelector(':scope > ul');
+        if (!ul) return;
+        const shouldOpen = l < level;
+        ul.style.display = shouldOpen ? 'block' : 'none';
+        t.textContent = shouldOpen ? '▾' : '▸';
+      });
+    }
+
+    // ====== 从上到下的圆节点动态图（SVG） ======
+    function renderTopDownGraph(root, mount) {
+      mount.innerHTML = '';
+      const collapsed = renderTopDownGraph._collapsed || new Set();
+
+      function visibleChildren(n) {
+        if (!n) return [];
+        if (collapsed.has(n.node_id)) return [];
+        return Array.isArray(n.children) ? n.children : [];
+      }
+
+      function layout(rootNode) {
+        let nextCol = 0; let maxDepth = 0;
+        const nodes = []; const edges = [];
+        function dfs(n, depth) {
+          maxDepth = Math.max(maxDepth, depth);
+          const children = visibleChildren(n);
+          if (!children.length) {
+            const col = nextCol++;
+            nodes.push({ id: n.node_id || Math.random().toString(36).slice(2), name: n.name || '', level: n.level||0, col, depth, data: n });
+            return col;
+          }
+          const cols = [];
+          for (const c of children) {
+            const ccol = dfs(c, depth + 1);
+            cols.push(ccol);
+            edges.push({ from: n, to: c });
+          }
+          const col = cols.reduce((a,b)=>a+b,0) / cols.length;
+          nodes.push({ id: n.node_id || Math.random().toString(36).slice(2), name: n.name || '', level: n.level||0, col, depth, data: n });
+          return col;
+        }
+        dfs(rootNode, 0);
+        return { nodes, edges, cols: Math.max(1, nextCol), maxDepth };
+      }
+
+      function draw() {
+        mount.innerHTML = '';
+        const { nodes, edges, cols, maxDepth } = layout(root);
+        const gapX = 160, gapY = 70, padX = 40, padY = 24;
+        const width = padX*2 + (cols-1)*gapX + 240; // 额外留白给标签
+        const height = Math.max(320, padY*2 + (maxDepth+1)*gapY);
+
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', height);
+        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        svg.style.background = '#0b1220';
+        svg.style.border = '1px solid var(--border)';
+        svg.style.borderRadius = '8px';
+
+        function pos(n) {
+          return { x: padX + n.col*gapX, y: padY + n.depth*gapY };
+        }
+
+        // Edges
+        for (const e of edges) {
+          const p = nodes.find(nd => (nd.data === e.from));
+          const c = nodes.find(nd => (nd.data === e.to));
+          if (!p || !c) continue;
+          const P = pos(p), C = pos(c);
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          const my = (P.y + C.y) / 2;
+          path.setAttribute('d', `M ${P.x} ${P.y} C ${P.x} ${my}, ${C.x} ${my}, ${C.x} ${C.y}`);
+          path.setAttribute('stroke', '#334155');
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke-width', '1.2');
+          svg.appendChild(path);
+        }
+
+        // Nodes
+        for (const n of nodes) {
+          const { x, y } = pos(n);
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('transform', `translate(${x},${y})`);
+
+          const hasChildren = (n.data.children||[]).length > 0;
+
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('r', '7');
+          circle.setAttribute('cx', '0');
+          circle.setAttribute('cy', '0');
+          circle.setAttribute('fill', '#0a2a17');
+          circle.setAttribute('stroke', '#10b981');
+          circle.setAttribute('stroke-width', '1.4');
+          circle.style.cursor = hasChildren ? 'pointer' : 'default';
+          circle.addEventListener('click', () => {
+            if (!hasChildren) return;
+            const id = n.data.node_id;
+            if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+            renderTopDownGraph._collapsed = collapsed;
+            draw();
+          });
+          g.appendChild(circle);
+
+          // 小三角指示器（位于圆圈上方）
+          if (hasChildren) {
+            const tri = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const isCollapsed = collapsed.has(n.data.node_id);
+            // 指向下（展开）或指向上（折叠）
+            if (isCollapsed) {
+              tri.setAttribute('d', 'M -5 -14 L 5 -14 L 0 -8 Z'); // ▲ 倒三角表示可展开
+            } else {
+              tri.setAttribute('d', 'M -5 -12 L 5 -12 L 0 -18 Z'); // ▼ 正三角表示已展开
+            }
+            tri.setAttribute('fill', '#60a5fa');
+            tri.style.cursor = 'pointer';
+            tri.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              const id = n.data.node_id;
+              if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+              renderTopDownGraph._collapsed = collapsed;
+              draw();
+            });
+            g.appendChild(tri);
+          }
+
+          // 文本标签
+          const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          label.setAttribute('x', '12');
+          label.setAttribute('y', '4');
+          label.setAttribute('fill', '#e5e7eb');
+          label.setAttribute('font-size', '12');
+          label.textContent = `${n.name || '(未命名)'}  [L${n.level}]`;
+          g.appendChild(label);
+
+          const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+          title.textContent = `${n.name || ''}  ID:${n.data.node_id || ''}`.trim();
+          g.appendChild(title);
+
+          svg.appendChild(g);
+        }
+
+        mount.appendChild(svg);
+      }
+
+      draw();
+    }
+
+    // ====== 使用 ECharts 渲染自顶向下交互树（圆形节点，可展开/折叠） ======
+    function toEChartsTree(node) {
+      const isLeaf = !node.children || !node.children.length;
+      const echartsNode = {
+        name: node.name || '(未命名)',
+        value: { id: node.node_id || '', path: node.path || '', level: node.level || 0 },
+        children: (node.children || []).map(toEChartsTree)
+      };
+      if (isLeaf) {
+        echartsNode.itemStyle = {
+          color: '#334155',
+          borderColor: '#64748b'
+        };
+      }
+      return echartsNode;
+    }
+
+    function renderEChartsTree(root, mount) {
+      mount.innerHTML = '';
+      const chart = echarts.init(mount);
+      const option = {
+        backgroundColor: '#0b1220',
+        tooltip: {
+          trigger: 'item',
+          triggerOn: 'mousemove',
+          confine: true,
+          formatter: (p) => {
+            const v = (p.data && p.data.value) || {};
+            const name = p.name || '';
+            const id = v.id ? `ID: ${v.id}<br/>` : '';
+            const path = v.path ? `路径: ${v.path}` : '';
+            return `${name}<br/>${id}${path}`.replace(/<br\/>$/, '');
+          }
+        },
+        series: [{
+          type: 'tree',
+          data: [toEChartsTree(root)],
+          top: '6%', left: '2%', bottom: '6%', right: '10%',
+          symbol: 'circle',
+          symbolSize: 18,
+          orient: 'LR',
+          expandAndCollapse: true,
+          roam: true,
+          initialTreeDepth: 3,
+          animationDuration: 300,
+          animationDurationUpdate: 300,
+          lineStyle: { color: '#334155', width: 1.2 },
+          edgeShape: 'polyline',
+          edgeForkPosition: '80%',
+          itemStyle: { color: '#065f46', borderColor: '#10b981', borderWidth: 2 },
+          label: {
+            position: 'right',
+            verticalAlign: 'middle',
+            align: 'left',
+            distance: 14,
+            color: '#e5e7eb',
+            fontSize: 14,
+            backgroundColor: '#0b1220',
+            borderColor: '#1f2937',
+            borderWidth: 1,
+            padding: [3, 6],
+            borderRadius: 4,
+            formatter: (p) => {
+              const s = p.name || '';
+              const maxLen = 15;
+              if (s.length <= maxLen) return s;
+              const chunks = [];
+              for (let i = 0; i < s.length; i += maxLen) {
+                chunks.push(s.slice(i, i + maxLen));
+              }
+              return chunks.join('\n');
+            }
+          },
+          leaves: { label: { position: 'right', align: 'left' } },
+          emphasis: { focus: 'descendant' },
+          labelLayout: {
+            moveOverlap: 'shiftY',
+            hideOverlap: false
+          }
+        }]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', () => chart.resize());
+      renderEChartsTree._chart = chart;
+    }
+
+    async function load() {
+      const input = document.getElementById('treePath');
+      const mount = document.getElementById('treeMount');
+      mount.innerHTML = '<div class="hint">加载中...</div>';
+      try {
+        const raw = await fetchJSON(input.value.trim());
+        const data = normalizeTreeData(raw);
+        mount.innerHTML = '';
+        const treeEl = renderTree(data);
+        mount.appendChild(treeEl);
+        // 默认展开根
+        expandToLevel(mount, 1);
+        // 渲染从上到下的动态图（ECharts）
+        const graphMount = document.getElementById('graphMount');
+        // 根据叶子数量自适应高度，保障叶子间距
+        let leafCount = 0;
+        walk(data, n => { if (!n.children || n.children.length === 0) leafCount++; });
+        const minPerLeaf = 48; // 每个叶子给足垂直高度
+        const base = 640;
+        graphMount.style.height = String(Math.max(base, leafCount * minPerLeaf)) + 'px';
+        renderEChartsTree(data, graphMount);
+      } catch (e) {
+        mount.innerHTML = `<div class="hint" style="color:#ef4444">加载失败：${e.message}</div>`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btnLoad').addEventListener('click', load);
+      document.getElementById('btnExpandAll').addEventListener('click', () => {
+        const mount = document.getElementById('treeMount');
+        expandCollapseAll(mount, true);
+      });
+      document.getElementById('btnCollapseAll').addEventListener('click', () => {
+        const mount = document.getElementById('treeMount');
+        expandCollapseAll(mount, false);
+      });
+      document.getElementById('btnExpandTo').addEventListener('click', () => {
+        const level = Math.max(0, parseInt(document.getElementById('levelInput').value, 10) || 0);
+        expandToLevel(document.getElementById('treeMount'), level);
+      });
+      document.getElementById('btnLoadAdequacy').addEventListener('click', loadAdequacyData);
+
+      // Modal closing logic
+      const modal = document.getElementById('feedbackModal');
+      const modalClose = document.getElementById('modalClose');
+      if (modal && modalClose) {
+        const closeModal = () => { modal.style.display = 'none'; };
+        modalClose.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+      }
+
+      // 识别 ?project 参数并自动设置 API 路径
+      const url = new URL(window.location.href);
+      const project = url.searchParams.get('project');
+      if (project) {
+        const treePath = document.getElementById('treePath');
+        const summaryPath = document.getElementById('summaryPath');
+        const resultPath = document.getElementById('resultPath');
+        if (treePath && treePath.value.includes('/api/')) {
+        	// 优先使用需求树专用端点
+        	if (treePath.value.includes('/api/requirement/tree')) {
+        				 treePath.value = `/api/requirement/tree?project=${encodeURIComponent(project)}`;
+        	} else if (treePath.value.includes('/api/tree')) {
+        			 treePath.value = `/api/requirement/tree?project=${encodeURIComponent(project)}`;
+        	}
+        }
+        if (summaryPath && summaryPath.value.includes('/api/adequacy/summary')) summaryPath.value = `/api/adequacy/summary?project=${encodeURIComponent(project)}`;
+        if (resultPath && resultPath.value.includes('/api/adequacy/results')) resultPath.value = `/api/adequacy/results?project=${encodeURIComponent(project)}`;
+      }
+
+      // 默认自动加载需求树与充分性摘要
+      load();
+      loadAdequacyData();
+    });
+
+    async function loadAdequacyData() {
+      const mount = document.getElementById('adequacyMount');
+      const summaryPath = document.getElementById('summaryPath').value.trim();
+      const resultPath = document.getElementById('resultPath').value.trim();
+
+      if (!summaryPath || !resultPath) {
+        mount.innerHTML = `<div class="hint" style="color:#ef4444">请输入两个评估文件的路径。</div>`;
+        return;
+      }
+
+      mount.innerHTML = '<div class="hint">加载中...</div>';
+
+      try {
+        const url = new URL(window.location.href);
+        const project = url.searchParams.get('project');
+        const [summary, results, allowedSet] = await Promise.all([
+          fetchJSON(summaryPath),
+          fetchJSON(resultPath),
+          (async ()=>{
+            try { const s = await fetchJSON(project ? `/api/settings?project=${encodeURIComponent(project)}` : '/api/settings');
+              const arr=s&&s.allowed_tester_ids; return (arr&&Array.isArray(arr))? new Set(arr.map(String)): null; } catch(_){ return null; }
+          })()
+        ]);
+
+        mount.innerHTML = '';
+        const grid = createEl('div', { className: 'adequacy-grid' });
+
+        for (const testerId in summary.coverage_stats.coverage_distribution) {
+          if (allowedSet && !allowedSet.has(String(testerId))) continue;
+          const testerData = results[testerId];
+          if (!testerData) continue;
+
+          const details = testerData.details || {};
+          const coveredNodes = details.covered_leaf_nodes || [];
+          const uncoveredNodes = details['uncovered_leaf_nodes (gaps)'] || [];
+          let coverage = summary.coverage_stats.coverage_distribution[testerId];
+          if (typeof coverage === 'number' && coverage <= 1) coverage = coverage * 100;
+          const denom = coveredNodes.length + uncoveredNodes.length;
+          if (denom > 0) {
+            coverage = (coveredNodes.length / denom) * 100;
+          }
+
+          const card = createEl('div', { className: 'tester-card' });
+          
+          const header = createEl('header');
+          const title = createEl('h4', { text: `测试人员 #${testerId}` });
+          const coverageEl = createEl('span', { className: 'coverage', text: `${coverage.toFixed(2)}%` });
+          header.append(title, coverageEl);
+
+          const body = createEl('div', { className: 'card-body' });
+          
+          // 综合评估
+          const feedbackTitle = createEl('h5', { text: '综合评估' });
+          const feedbackText = testerData.adequacy_feedback || '无';
+          const feedbackContainer = createEl('div');
+
+          if (feedbackText.length > 100) {
+            const snippet = createEl('p', { className: 'feedback', text: feedbackText.slice(0, 100) + '…' });
+            const readMoreBtn = createEl('button', { className: 'read-more', text: '查看更多' });
+            readMoreBtn.addEventListener('click', () => {
+              document.getElementById('modalFeedbackContent').textContent = feedbackText;
+              document.getElementById('feedbackModal').style.display = 'flex';
+            });
+            feedbackContainer.append(snippet, readMoreBtn);
+          } else {
+            const feedbackEl = createEl('p', { className: 'feedback', text: feedbackText });
+            feedbackContainer.appendChild(feedbackEl);
+          }
+          
+          // 覆盖的点
+          const coveredTitle = createEl('h5', { html: `▸ 覆盖的需求点 (${coveredNodes.length})` });
+          coveredTitle.style.cursor = 'pointer';
+          const coveredList = createEl('ul', { className: 'node-list covered' });
+          coveredList.style.display = 'none';
+          coveredNodes.forEach(node => {
+            coveredList.appendChild(createEl('li', { text: node.description || node.path }));
+          });
+          coveredTitle.addEventListener('click', () => {
+            const isHidden = coveredList.style.display === 'none';
+            coveredList.style.display = isHidden ? 'block' : 'none';
+            coveredTitle.innerHTML = isHidden ? `▾ 覆盖的需求点 (${coveredNodes.length})` : `▸ 覆盖的需求点 (${coveredNodes.length})`;
+          });
+
+          // 未覆盖的点
+          const uncoveredTitle = createEl('h5', { html: `▸ 未覆盖的需求点 (${uncoveredNodes.length})` });
+          uncoveredTitle.style.cursor = 'pointer';
+          const uncoveredList = createEl('ul', { className: 'node-list uncovered' });
+          uncoveredList.style.display = 'none';
+          uncoveredNodes.forEach(node => {
+            uncoveredList.appendChild(createEl('li', { text: node.description || node.path }));
+          });
+          uncoveredTitle.addEventListener('click', () => {
+            const isHidden = uncoveredList.style.display === 'none';
+            uncoveredList.style.display = isHidden ? 'block' : 'none';
+            uncoveredTitle.innerHTML = isHidden ? `▾ 未覆盖的需求点 (${uncoveredNodes.length})` : `▸ 未覆盖的需求点 (${uncoveredNodes.length})`;
+          });
+          
+          body.append(feedbackTitle, feedbackContainer, coveredTitle, coveredList, uncoveredTitle, uncoveredList);
+          card.append(header, body);
+          grid.appendChild(card);
+        }
+        mount.appendChild(grid);
+      } catch (e) {
+        mount.innerHTML = `<div class="hint" style="color:#ef4444">加载评估数据失败：${e.message}</div>`;
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="row">
+        <label for="treePath">需求/聚类树 API</label>
+        <input id="treePath" type="text" value="/api/requirement/tree" style="flex:1" />
+        <button id="btnLoad" class="primary">加载</button>
+        <span class="spacer"></span>
+        <button id="btnExpandAll">展开全部</button>
+        <button id="btnCollapseAll">折叠全部</button>
+        <label for="levelInput">展开到层级</label>
+        <input id="levelInput" type="number" value="2" min="0" style="width:84px" />
+        <button id="btnExpandTo">执行</button>
+      </div>
+      <div class="hint" style="margin-top:6px">提示：建议以本目录为站点根通过本地静态服务器访问（例如在仓库根目录执行：python3 -m http.server 8000），否则浏览器可能因安全策略阻止读取本地文件。</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <header>需求树</header>
+      <div class="panel-body" id="treeMount"></div>
+    </section>
+    <section class="panel" style="margin-top:16px">
+      <header>需求树（从上到下，圆节点动态图）</header>
+      <div class="panel-body" id="graphMount"></div>
+    </section>
+    <section class="panel" style="margin-top:16px">
+      <header>充分性评估摘要</header>
+      <div class="panel-body">
+        <div class="adequacy-controls" style="margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div class="row">
+            <label for="summaryPath">摘要 API</label>
+            <input id="summaryPath" type="text" value="/api/adequacy/summary" style="flex:1;" />
+          </div>
+          <div class="row">
+            <label for="resultPath">结果 API</label>
+            <input id="resultPath" type="text" value="/api/adequacy/results" style="flex:1;" />
+            <button id="btnLoadAdequacy" class="primary" style="margin-left: 10px;">加载评估数据</button>
+          </div>
+        </div>
+        <div id="adequacyMount">
+          <div class="hint">请确认文件路径，然后点击按钮加载评估数据。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="feedbackModal" class="modal-backdrop">
+    <div class="modal-content">
+      <header class="modal-header">
+        <h4>完整评估反馈</h4>
+        <span id="modalClose" class="modal-close">&times;</span>
+      </header>
+      <div class="modal-body">
+        <p id="modalFeedbackContent"></p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+
+

@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>缺陷聚类树与竞争性评分查看器</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --muted: #6b7280;
+      --text: #e5e7eb;
+      --accent: #22c55e;
+      --accent-2: #60a5fa;
+      --border: #1f2937;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: #0b1220; position: sticky; top: 0; z-index: 10;
+    }
+    .container { max-width: 1320px; margin: 0 auto; padding: 16px; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .row > * { flex: 1 1 auto; }
+    .input-group { display: flex; gap: 8px; align-items: center; }
+    label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    input[type="text"] {
+      width: 100%; padding: 8px 10px; border-radius: 8px; background: var(--panel); color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0b1b2f; color: var(--text); cursor: pointer;
+    }
+    button.primary { background: #0a2a17; border-color: #12351f; }
+    button.primary:hover { background: #0d3b21; }
+    main {
+      display: flex; flex-direction: column; gap: 16px;
+      max-width: 1320px; margin: 16px auto; padding: 0 16px 24px;
+    }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .panel header { background: transparent; border-bottom: 1px solid var(--border); position: static; }
+    .panel header .title { font-weight: 600; }
+    .panel-body { padding: 12px 14px; overflow: auto; }
+    /* 让缺陷聚类树面板高度随内容自适应 */
+    /* #treeGraphPanel 高度不限制，随内容自适应 */
+    .hint { color: var(--muted); font-size: 12px; }
+    .tree ul { list-style: none; padding-left: 18px; margin: 0; }
+    .tree li { margin: 2px 0; }
+    .node {
+      display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px;
+    }
+    .toggle { cursor: pointer; color: var(--accent-2); font-weight: 600; }
+    .level { font-size: 11px; color: var(--muted); }
+    .badge { font-size: 11px; color: #d1fae5; background: #064e3b; border: 1px solid #065f46; padding: 0 6px; border-radius: 999px; }
+    .badge.blue { background: #0b3b70; border-color: #0b4b90; color: #dbeafe; }
+    .badge.gray { background: #1f2937; border-color: #374151; color: #e5e7eb; }
+    .reports { margin-left: 24px; color: var(--muted); font-size: 12px; }
+    .reports code { color: #93c5fd; }
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+    .search { flex: 1; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { position: sticky; top: 0; background: #0f1628; font-weight: 600; z-index: 1; }
+    tr:hover { background: #0d1423; }
+    .score { color: var(--accent); font-weight: 700; }
+    details { background: #0c1423; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+    summary { cursor: pointer; color: #c7d2fe; }
+    .small { font-size: 12px; color: var(--muted); }
+    .feedback { white-space: pre-wrap; background: #0a1220; border: 1px solid var(--border); padding: 8px; border-radius: 8px; }
+  </style>
+  <script>
+    async function fetchJSON(path) {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`加载失败: ${path} (${res.status})`);
+      return res.json();
+    }
+
+    function createEl(tag, opts = {}) {
+      const el = document.createElement(tag);
+      if (opts.className) el.className = opts.className;
+      if (opts.text) el.textContent = opts.text;
+      if (opts.html) el.innerHTML = opts.html;
+      if (opts.attrs) Object.entries(opts.attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    }
+
+    async function fetchAllowedSet(projectParam) {
+      try {
+        const url = projectParam ? `/api/settings?project=${encodeURIComponent(projectParam)}` : '/api/settings';
+        const s = await fetchJSON(url);
+        const arr = s && s.allowed_tester_ids;
+        if (!arr || !Array.isArray(arr)) return null; // null=全部
+        return new Set(arr.map(String));
+      } catch (_) { return null; }
+    }
+
+    // ====== 适配不同树数据格式的规范化函数 ======
+    function isRequirementMapFormat(data) {
+      if (!data || Array.isArray(data) || typeof data !== 'object') return false;
+      const values = Object.values(data);
+      if (!values.length) return false;
+      // 任意一个值具备 node_id + children_ids 结构，即视为需求树映射格式
+      return values.some(v => v && typeof v === 'object' && 'node_id' in v && 'children_ids' in v);
+    }
+
+    function convertRequirementMapToTree(mapObj) {
+      // 识别所有根节点（parent_id 为空/不存在）
+      const items = Object.values(mapObj).filter(v => v && typeof v === 'object');
+      const roots = items.filter(v => v.parent_id === null || v.parent_id === undefined);
+
+      function buildNode(id, depth) {
+        const src = mapObj[id];
+        if (!src) {
+          return { node_id: String(id), name: String(id), level: depth, children: [] };
+        }
+        const children = (src.children_ids || []).map(cid => buildNode(cid, depth + 1));
+        return {
+          node_id: src.node_id,
+          name: src.description || src.node_id || '(未命名)',
+          level: depth,
+          children,
+          path: src.path || ''
+        };
+      }
+
+      const children = roots.map(r => buildNode(r.node_id, 1));
+      return { node_id: 'ROOT', name: '需求树', level: 0, children };
+    }
+
+    function normalizeTreeData(raw) {
+      // 如果已经是包含 children 的根节点结构，直接返回
+      if (raw && typeof raw === 'object' && !Array.isArray(raw) && Array.isArray(raw.children)) return raw;
+      // 如果是需求树映射格式，转换为层级结构
+      if (isRequirementMapFormat(raw)) return convertRequirementMapToTree(raw);
+      // 其它情况：原样返回（以免破坏现有用例）
+      return raw;
+    }
+
+    function renderTreeNode(node, container) {
+      const li = createEl('li');
+      const title = createEl('div', { className: 'node' });
+      const toggle = createEl('span', { className: 'toggle', text: '▸' });
+      const name = createEl('span', { text: node.name || '(未命名)' });
+      const level = createEl('span', { className: 'level', text: `L${node.level}` });
+      const badgeChildren = createEl('span', { className: 'badge blue', text: `children:${(node.children||[]).length}` });
+      title.append(toggle, name, level);
+      if (Array.isArray(node.reports)) {
+        const badgeReports = createEl('span', { className: 'badge', text: `reports:${node.reports.length}` });
+        title.append(badgeReports);
+      }
+      title.append(badgeChildren);
+      li.appendChild(title);
+
+      const childrenWrap = createEl('ul', { className: 'children' });
+      childrenWrap.style.display = 'none';
+
+      const reportsWrap = createEl('div', { className: 'reports' });
+      if (node.reports && node.reports.length) {
+        const label = createEl('div', { className: 'small', text: 'REPORTS:' });
+        const ids = createEl('div');
+        ids.innerHTML = node.reports.map(r => `<code>${r}</code>`).join(', ');
+        reportsWrap.append(label, ids);
+        childrenWrap.appendChild(reportsWrap);
+      }
+
+      (node.children || []).forEach(child => renderTreeNode(child, childrenWrap));
+      li.appendChild(childrenWrap);
+
+      toggle.addEventListener('click', () => {
+        const collapsed = childrenWrap.style.display === 'none';
+        childrenWrap.style.display = collapsed ? 'block' : 'none';
+        toggle.textContent = collapsed ? '▾' : '▸';
+      });
+
+      container.appendChild(li);
+    }
+
+    function renderTree(root) {
+      const rootWrap = createEl('div', { className: 'tree' });
+      const ul = createEl('ul');
+      renderTreeNode(root, ul);
+      rootWrap.appendChild(ul);
+      return rootWrap;
+    }
+
+    function renderTesterTable(results) {
+      const panel = createEl('div');
+      const toolbar = createEl('div', { className: 'toolbar' });
+      const input = createEl('input', { attrs: { type: 'text', placeholder: '按测试者ID或报告ID筛选' } });
+      input.className = 'search';
+      toolbar.appendChild(input);
+
+      const table = createEl('table');
+      const thead = createEl('thead');
+      thead.innerHTML = `
+        <tr>
+          <th style="width:120px">测试者ID</th>
+          <th style="width:180px">报告ID</th>
+          <th style="width:100px">得分</th>
+          <th style="width:120px">缺陷数量</th>
+          <th>详情</th>
+        </tr>`;
+      const tbody = createEl('tbody');
+
+      function fillRows(filter = '') {
+        tbody.innerHTML = '';
+        const f = filter.trim().toLowerCase();
+        results
+          .filter(r => !f || (String(r.tester_id||'').toLowerCase().includes(f) || String(r.report_id||'').toLowerCase().includes(f)))
+          .forEach(r => {
+            const tr = createEl('tr');
+            const tdTester = createEl('td', { text: r.tester_id || '' });
+            const tdReport = createEl('td', { text: r.report_id || '' });
+            const tdScore = createEl('td');
+            tdScore.innerHTML = `<span class="score">${Number(r.competitive_score||0).toFixed(2)}</span>`;
+            const tdDetails = createEl('td');
+
+            // 缺陷数量（优先使用 total_original_defects_submitted；否则合并各来源去重计算）
+            let defectCount = 0;
+            if (typeof r.total_original_defects_submitted === 'number') {
+              defectCount = r.total_original_defects_submitted;
+            } else {
+              const s = new Set();
+              const contributed = r.contributed_unique_bugs_details || {};
+              Object.values(contributed).forEach(it => (it.original_defect_ids_contributed_by_tester||[]).forEach(id => s.add(String(id))));
+              (r.unmapped_defect_ids||[]).forEach(id => s.add(String(id)));
+              (r.in_tree_non_contributing_defect_ids||[]).forEach(id => s.add(String(id)));
+              defectCount = s.size;
+            }
+            const tdDefectCount = createEl('td', { text: String(defectCount) });
+
+            const details = createEl('div');
+
+            const contributed = r.contributed_unique_bugs_details || {};
+            const contributedKeys = Object.keys(contributed);
+            const blockContrib = createEl('details');
+            const contribSummary = createEl('summary', { text: `贡献的独特缺陷 (${contributedKeys.length})` });
+            blockContrib.appendChild(contribSummary);
+            contributedKeys.forEach(nodeId => {
+              const item = contributed[nodeId];
+              const div = createEl('div', { className: 'small' });
+              div.innerHTML = `
+                <div>节点ID: <code>${nodeId}</code> | 名称: <strong>${item.unique_bug_name||''}</strong> | 路径: ${item.unique_bug_path||''}</div>
+                <div>贡献分数: <strong>${Number(item.score_contribution||0).toFixed(2)}</strong>, 节点原始报告总数: ${item.total_original_reports_in_this_unique_bug_node||0}</div>
+                <div>本测试者贡献的原始报告: ${(item.original_defect_ids_contributed_by_tester||[]).map(id=>`<code>${id}</code>`).join(', ')}</div>
+              `;
+              blockContrib.appendChild(div);
+            });
+            details.appendChild(blockContrib);
+
+            const blockStats = createEl('details');
+            const statsSummary = createEl('summary', { text: '未覆盖/未贡献统计' });
+            blockStats.appendChild(statsSummary);
+            const unmapped = r.unmapped_defect_ids || [];
+            const nonContrib = r.in_tree_non_contributing_defect_ids || [];
+            const wrapStats = createEl('div', { className: 'small' });
+            wrapStats.innerHTML = `
+              <div>提交缺陷总数: ${r.total_original_defects_submitted || 0}</div>
+              <div>未进入聚类树: ${unmapped.length ? unmapped.map(id=>`<code>${id}</code>`).join(', ') : '<em>无</em>'}</div>
+              <div>进入树但未贡献独特缺陷: ${nonContrib.length ? nonContrib.map(id=>`<code>${id}</code>`).join(', ') : '<em>无</em>'}</div>
+            `;
+            blockStats.appendChild(wrapStats);
+            details.appendChild(blockStats);
+
+            if (r.competitive_feedback) {
+              const blockFb = createEl('details');
+              blockFb.open = false;
+              const fbSummary = createEl('summary', { text: '自动生成的改进反馈' });
+              const fbContent = createEl('div', { className: 'feedback', text: r.competitive_feedback });
+              blockFb.append(fbSummary, fbContent);
+              details.appendChild(blockFb);
+            }
+
+            tdDetails.appendChild(details);
+            tr.append(tdTester, tdReport, tdScore, tdDefectCount, tdDetails);
+            tbody.appendChild(tr);
+          });
+      }
+
+      input.addEventListener('input', () => fillRows(input.value));
+      fillRows('');
+
+      table.append(thead, tbody);
+      panel.append(toolbar, table);
+      return panel;
+    }
+
+    // ====== 图形化树渲染（SVG） ======
+    function renderTreeGraph(root, mount) {
+      mount.innerHTML = '';
+      const collapsed = renderTreeGraph._collapsed || new Set();
+
+      const MAX_LABEL_CHARS = 60; // 单行最大字符（仍会再按行宽截断）
+      const LINE_CHAR = 22;       // 每行大致容纳字符数（近似值，用于分行）
+      const MAX_LINES = 3;        // 最多渲染的文本行数
+      const LINE_HEIGHT = 14;     // 行高（像素）
+
+      function truncateText(str, max) {
+        if (!str) return '';
+        const s = String(str);
+        return s.length > max ? s.slice(0, max - 1) + '…' : s;
+      }
+
+      function wrapLines(rawText) {
+        const text = String(rawText || '');
+        const words = text.split(/(\s+)/); // 保留空白作为分隔
+        const lines = [];
+        let current = '';
+        for (const token of words) {
+          const next = current + token;
+          if (next.length > LINE_CHAR) {
+            if (current.trim().length) lines.push(current.trim());
+            current = token.trim();
+            // 如果 token 本身过长（没有空白可断），直接硬截断
+            while (current.length > LINE_CHAR) {
+              lines.push(current.slice(0, LINE_CHAR));
+              current = current.slice(LINE_CHAR);
+            }
+          } else {
+            current = next;
+          }
+          if (lines.length >= MAX_LINES) break;
+        }
+        if (lines.length < MAX_LINES && current && current.trim().length) {
+          lines.push(current.trim());
+        }
+        // 超出最大行数则尾行加省略号
+        if (lines.length > MAX_LINES) {
+          return lines.slice(0, MAX_LINES - 1).concat([lines[MAX_LINES - 1] + '…']);
+        }
+        if (lines.length === MAX_LINES) {
+          // 尝试在末行添加省略号提示（可选）
+          const totalLen = text.length;
+          const shownLen = lines.join('').length;
+          if (shownLen < totalLen) {
+            lines[lines.length - 1] = truncateText(lines[lines.length - 1], LINE_CHAR);
+          }
+        }
+        return lines;
+      }
+
+      function visibleChildren(n) {
+        if (!n) return [];
+        if (collapsed.has(n.node_id)) return [];
+        return Array.isArray(n.children) ? n.children : [];
+      }
+
+      function layout(rootNode) {
+        let nextRow = 0; let maxDepth = 0;
+        const nodes = []; const edges = [];
+        function dfs(n, depth) {
+          maxDepth = Math.max(maxDepth, depth);
+          const children = visibleChildren(n);
+          if (!children.length) {
+            const y = nextRow++;
+            nodes.push({ id: n.node_id || Math.random().toString(36).slice(2), name: n.name || '', level: n.level||0, reports: n.reports||[], depth, y, data: n });
+            return y;
+          }
+          const ys = [];
+          for (const c of children) {
+            const cy = dfs(c, depth + 1);
+            ys.push(cy);
+            edges.push({ from: n, to: c });
+          }
+          const y = ys.reduce((a,b)=>a+b,0) / ys.length;
+          nodes.push({ id: n.node_id || Math.random().toString(36).slice(2), name: n.name || '', level: n.level||0, reports: n.reports||[], depth, y, data: n });
+          return y;
+        }
+        dfs(rootNode, 0);
+        return { nodes, edges, rows: nextRow, maxDepth };
+      }
+
+      function draw() {
+        mount.innerHTML = '';
+        const { nodes, edges, rows, maxDepth } = layout(root);
+        // 增加间距（配合多行文本）
+        const gapX = 240, gapY = 56, padX = 40, padY = 24;
+        const width = padX*2 + (maxDepth+1)*gapX;
+        const height = Math.max(300, padY*2 + rows*gapY);
+
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', height);
+        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        svg.style.background = '#0b1220';
+        svg.style.border = '1px solid #1f2937';
+        svg.style.borderRadius = '8px';
+
+        function pos(n) {
+          return { x: padX + n.depth*gapX, y: padY + n.y*gapY };
+        }
+
+        // Draw edges
+        for (const e of edges) {
+          const p = nodes.find(nd => (nd.data === e.from));
+          const c = nodes.find(nd => (nd.data === e.to));
+          if (!p || !c) continue;
+          const P = pos(p), C = pos(c);
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          const mx = (P.x + C.x) / 2;
+          path.setAttribute('d', `M ${P.x} ${P.y} C ${mx} ${P.y}, ${mx} ${C.y}, ${C.x} ${C.y}`);
+          path.setAttribute('stroke', '#334155');
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke-width', '1.2');
+          svg.appendChild(path);
+        }
+
+        // Draw nodes
+        for (const n of nodes) {
+          const { x, y } = pos(n);
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('transform', `translate(${x},${y})`);
+
+          // Expand/Collapse marker
+          const hasChildren = (n.data.children||[]).length > 0;
+          if (hasChildren) {
+            const tri = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const collapsedState = collapsed.has(n.data.node_id);
+            if (collapsedState) {
+              tri.setAttribute('d', 'M -14 -5 L -6 0 L -14 5 Z');
+            } else {
+              tri.setAttribute('d', 'M -14 -6 L -9 2 L -19 2 Z');
+              tri.setAttribute('transform', '');
+            }
+            tri.setAttribute('fill', '#60a5fa');
+            tri.style.cursor = 'pointer';
+            tri.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              const id = n.data.node_id;
+              if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+              renderTreeGraph._collapsed = collapsed; // persist
+              draw();
+            });
+            g.appendChild(tri);
+          }
+
+          // 节点样式：叶子与非叶子不同颜色
+          const isLeaf = !hasChildren;
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('r', '6');
+          circle.setAttribute('cx', '0');
+          circle.setAttribute('cy', '0');
+          if (isLeaf) {
+            circle.setAttribute('fill', '#14532d');   // 深绿
+            circle.setAttribute('stroke', '#22c55e'); // 亮绿描边
+          } else {
+            circle.setAttribute('fill', '#1e293b');   // 深蓝灰
+            circle.setAttribute('stroke', '#60a5fa'); // 亮蓝描边
+          }
+          circle.setAttribute('stroke-width', '1');
+          circle.style.cursor = 'pointer';
+          circle.addEventListener('click', () => {
+            if ((n.data.children||[]).length) {
+              const id = n.data.node_id;
+              if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+              renderTreeGraph._collapsed = collapsed;
+              draw();
+            }
+          });
+          g.appendChild(circle);
+
+          // 多行文本：优先保留层级与后缀，名称部分按行宽分行
+          const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          label.setAttribute('x', '10');
+          label.setAttribute('y', '4');
+          label.setAttribute('fill', '#e5e7eb');
+          label.setAttribute('font-size', '12');
+          let suffix = '';
+          if (Array.isArray(n.reports)) {
+            suffix = `(reports:${n.reports.length})`;
+          } else {
+            suffix = `(children:${(n.data.children||[]).length})`;
+          }
+          const suffixStr = ` [L${n.level}]  ${suffix}`;
+          const nameBudget = Math.max(8, MAX_LABEL_CHARS - suffixStr.length);
+          const nameCapped = truncateText(n.name || '(未命名)', nameBudget);
+          const nameLines = wrapLines(nameCapped);
+          const allLines = [...nameLines, suffixStr];
+          allLines.forEach((ln, idx) => {
+            const tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+            tspan.setAttribute('x', '10');
+            if (idx === 0) {
+              tspan.setAttribute('dy', '0');
+            } else {
+              tspan.setAttribute('dy', String(LINE_HEIGHT));
+            }
+            tspan.textContent = ln;
+            label.appendChild(tspan);
+          });
+          g.appendChild(label);
+          // 背景矩形，避免连线或其它文本遮挡
+          try {
+            const bbox = label.getBBox();
+            const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            bg.setAttribute('x', String(bbox.x - 4));
+            bg.setAttribute('y', String(bbox.y - 3));
+            bg.setAttribute('width', String(bbox.width + 8));
+            bg.setAttribute('height', String(bbox.height + 6));
+            bg.setAttribute('fill', '#0b1220');
+            bg.setAttribute('stroke', '#1f2937');
+            bg.setAttribute('rx', '3');
+            g.insertBefore(bg, label);
+          } catch (_) { /* 某些浏览器下 getBBox 可能在隐藏时异常，忽略即可 */ }
+
+          const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+          // 提示中展示完整名称，便于查看被截断/换行部分
+          title.textContent = `${n.name || '(未命名)'} [L${n.level}] ${suffix}`;
+          g.appendChild(title);
+
+          svg.appendChild(g);
+        }
+        mount.appendChild(svg);
+      }
+
+      draw();
+    }
+
+    async function loadAll() {
+      const treePath = document.getElementById('treePath').value.trim();
+      const resultPath = document.getElementById('resultPath').value.trim();
+      const treeMount = document.getElementById('treeMount');
+      const testersMount = document.getElementById('testersMount');
+      treeMount.innerHTML = '<div class="hint">加载缺陷树...</div>';
+      testersMount.innerHTML = '<div class="hint">加载评分结果...</div>';
+      try {
+        const url = new URL(window.location.href);
+        const project = url.searchParams.get('project');
+        const [treeRaw, results, allowedSet] = await Promise.all([
+          fetchJSON(treePath),
+          fetchJSON(resultPath),
+          fetchAllowedSet(project)
+        ]);
+        const treeData = normalizeTreeData(treeRaw);
+        treeMount.innerHTML = '';
+        testersMount.innerHTML = '';
+        treeMount.appendChild(renderTree(treeData));
+        // 渲染图形化树
+        const treeGraphMount = document.getElementById('treeGraphMount');
+        renderTreeGraph(treeData, treeGraphMount);
+        let list = Array.isArray(results) ? results : [];
+        if (allowedSet) list = list.filter(r => allowedSet.has(String(r.tester_id||'')));
+        testersMount.appendChild(renderTesterTable(list));
+      } catch (e) {
+        treeMount.innerHTML = `<div class="hint" style="color: var(--danger)">加载失败: ${e.message}</div>`;
+        testersMount.innerHTML = `<div class="hint" style="color: var(--danger)">加载失败: ${e.message}</div>`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btnLoad').addEventListener('click', loadAll);
+      // 自动带上 ?project 参数
+      const url = new URL(window.location.href);
+      const project = url.searchParams.get('project');
+      if (project) {
+        const treePath = document.getElementById('treePath');
+        const resultPath = document.getElementById('resultPath');
+        if (treePath && treePath.value.includes('/api/tree')) treePath.value = `/api/defect/tree?project=${encodeURIComponent(project)}`;
+        if (resultPath && resultPath.value.includes('/api/competitive/results')) resultPath.value = `/api/competitive/results?project=${encodeURIComponent(project)}`;
+      }
+      // 默认自动加载
+      loadAll();
+    });
+  </script>
+  </head>
+<body>
+  <header>
+    <div class="container">
+      <div class="row">
+        <div class="input-group">
+          <label for="treePath">缺陷树 API</label>
+          <input id="treePath" type="text" value="/api/tree" />
+        </div>
+        <div class="input-group">
+          <label for="resultPath">竞争性评分 API</label>
+          <input id="resultPath" type="text" value="/api/competitive/results" />
+        </div>
+        <div style="flex:0 0 auto">
+          <button id="btnLoad" class="primary">加载数据</button>
+        </div>
+      </div>
+      <div class="hint" style="margin-top:6px">提示：建议以本目录为站点根通过本地静态服务器访问（例如在仓库根目录执行：python3 -m http.server 8000），否则浏览器可能因安全策略阻止读取本地文件。</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel" id="treePanel">
+      <header class="container"><span class="title">缺陷聚类树</span></header>
+      <div class="panel-body" id="treeMount"></div>
+    </section>
+    <section class="panel" id="treeGraphPanel">
+      <header class="container"><span class="title">缺陷聚类树（图形）</span></header>
+      <div class="panel-body" id="treeGraphMount"></div>
+    </section>
+    <section class="panel" id="scoresPanel">
+      <header class="container"><span class="title">竞争性评分与详情</span></header>
+      <div class="panel-body" id="testersMount"></div>
+    </section>
+  </main>
+</body>
+</html>
+
+

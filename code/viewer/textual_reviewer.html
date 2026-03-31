@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文本质量评估查看器</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --muted: #9ca3af;
+      --text: #e5e7eb;
+      --accent: #60a5fa;
+      --accent2: #22c55e;
+      --border: #1f2937;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans";
+    }
+    header {
+      position: sticky; top: 0; z-index: 10; background: #0b1220; border-bottom: 1px solid var(--border);
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 14px 16px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    label { font-size: 12px; color: var(--muted); }
+    input[type="text"], input[type="number"] {
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    }
+    button { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0b1b2f; color: var(--text); cursor: pointer; }
+    button.primary { background: #0a2a17; border-color: #12351f; }
+    button.primary:hover { background: #0d3b21; }
+    main { max-width: 1280px; margin: 16px auto; padding: 0 16px 24px; display: flex; flex-direction: column; gap: 16px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .panel header { background: transparent; border-bottom: 1px solid var(--border); padding: 10px 16px; font-weight: 600; }
+    .panel-body { padding: 12px 14px; }
+    .hint { color: var(--muted); font-size: 12px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+    .toolbar .spacer { flex: 1; }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .summary-card { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .summary-card .title { font-size: 12px; color: var(--muted); }
+    .summary-card .value { font-size: 18px; font-weight: 800; color: var(--accent2); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+    .tester-card { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+    .tester-card header { padding: 10px 14px; background: #111827; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .tester-card h4 { margin: 0; font-size: 14px; }
+    .score { font-weight: 800; color: var(--accent2); font-size: 18px; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .card-body { padding: 12px 14px; font-size: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; border: 1px solid #234; background: #0f1b2b; color: #cbd5e1; margin-right: 6px; }
+    .badge.clickable { cursor: pointer; background: #0c1526; border-color: #1f2d44; }
+    .badge.clickable:hover { background: #0e1a30; }
+    .feedback { white-space: pre-wrap; line-height: 1.6; color: var(--text); background: #0a1220; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+    .read-more { color: var(--accent); cursor: pointer; font-size: 12px; margin-top: 4px; background: none; border: none; padding: 0; }
+    .small { font-size: 12px; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #0f1628; font-weight: 600; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(10, 20, 30, 0.7);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    .modal-content {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 90%; max-width: 760px; max-height: 80vh; display: flex; flex-direction: column;
+    }
+    .modal-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h4 { margin: 0; font-size: 14px; }
+    .modal-close { font-size: 24px; font-weight: 700; cursor: pointer; color: var(--muted); }
+    .modal-body { padding: 16px; overflow-y: auto; line-height: 1.7; font-size: 13px; white-space: pre-wrap; }
+
+    /* 悬浮可拖动对话框 */
+    .floating-dialog {
+      position: fixed; top: 80px; right: 40px; width: 460px; max-width: 90vw; max-height: 76vh;
+      display: none; flex-direction: column; background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; z-index: 200; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    }
+    .floating-header {
+      padding: 10px 14px; background: #0b1220; border-bottom: 1px solid var(--border); cursor: move; display: flex; align-items: center; justify-content: space-between;
+      border-top-left-radius: 12px; border-top-right-radius: 12px;
+    }
+    .floating-body { padding: 10px 14px; overflow: auto; }
+    .floating-body pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 12px; color: #cbd5e1; }
+  </style>
+  <script>
+    async function fetchJSON(path) {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`加载失败: ${path} (${res.status})`);
+      return res.json();
+    }
+
+    function createEl(tag, opts = {}) {
+      const el = document.createElement(tag);
+      if (opts.className) el.className = opts.className;
+      if (opts.text) el.textContent = opts.text;
+      if (opts.html) el.innerHTML = opts.html;
+      if (opts.attrs) Object.entries(opts.attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    }
+
+    function num(n, digits = 2) {
+      const x = Number(n);
+      if (!isFinite(x)) return '0.00';
+      return x.toFixed(digits);
+    }
+
+    function uniqueKeys(objA, objB) {
+      const s = new Set();
+      if (objA && typeof objA === 'object') Object.keys(objA).forEach(k => s.add(String(k)));
+      if (objB && typeof objB === 'object') Object.keys(objB).forEach(k => s.add(String(k)));
+      return Array.from(s).sort((a,b) => (isNaN(+a) || isNaN(+b)) ? a.localeCompare(b) : (+a - +b));
+    }
+
+    async function fetchAllowedSet(projectParam) {
+      try {
+        const url = projectParam ? `/api/settings?project=${encodeURIComponent(projectParam)}` : '/api/settings';
+        const s = await fetchJSON(url);
+        const arr = s && s.allowed_tester_ids;
+        if (!arr || !Array.isArray(arr)) return null; // null=全部
+        return new Set(arr.map(String));
+      } catch (_) { return null; }
+    }
+
+    function buildSummaryPanel(summary) {
+      const wrap = createEl('div');
+      const grid = createEl('div', { className: 'summary-grid' });
+
+      const total = createEl('div', { className: 'summary-card' });
+      total.append(
+        createEl('div', { className: 'title', text: '测试人员数量' }),
+        createEl('div', { className: 'value', text: String(summary.total_testers || 0) })
+      );
+
+      const tcAvg = createEl('div', { className: 'summary-card' });
+      tcAvg.append(
+        createEl('div', { className: 'title', text: '测试用例平均分' }),
+        createEl('div', { className: 'value', text: `${num(summary.avg_testcase_score || 0)}%` })
+      );
+
+      const dfAvg = createEl('div', { className: 'summary-card' });
+      dfAvg.append(
+        createEl('div', { className: 'title', text: '缺陷平均分' }),
+        createEl('div', { className: 'value', text: `${num(summary.avg_defect_score || 0)}%` })
+      );
+
+      const ovAvg = createEl('div', { className: 'summary-card' });
+      ovAvg.append(
+        createEl('div', { className: 'title', text: '总体平均分' }),
+        createEl('div', { className: 'value', text: `${num(summary.avg_overall_score || 0)}%` })
+      );
+
+      grid.append(total, tcAvg, dfAvg, ovAvg);
+      wrap.appendChild(grid);
+      return wrap;
+    }
+
+    function buildTesterCard(testerId, resultEntry, fbEntry) {
+      const card = createEl('div', { className: 'tester-card' });
+
+      const stats = (resultEntry && resultEntry.score_statistics) || {};
+      const counts = (resultEntry && resultEntry.evaluated_counts) || {};
+
+      const testcaseCount = fbEntry?.testcase_count ?? counts.testcases ?? 0;
+      const defectCount = fbEntry?.defect_count ?? counts.defects ?? 0;
+      const testcaseAvg = fbEntry?.testcase_avg_score ?? stats.testcase_avg_score ?? 0;
+      const defectAvg = fbEntry?.defect_avg_score ?? stats.defect_avg_score ?? 0;
+      const overallAvg = fbEntry?.overall_avg_score ?? stats.overall_avg_score ?? 0;
+
+      const header = createEl('header');
+      const title = createEl('h4', { text: `测试人员 #${testerId}` });
+      const overallEl = createEl('span', { className: 'score', text: `${num(overallAvg)}%` });
+      header.append(title, overallEl);
+
+      const body = createEl('div', { className: 'card-body' });
+      const meta1 = createEl('div', { className: 'meta' });
+      const btnCases = createEl('span', { className: 'badge clickable', text: `测试用例: ${testcaseCount}` });
+      const btnDefects = createEl('span', { className: 'badge clickable', text: `缺陷: ${defectCount}` });
+      btnCases.addEventListener('click', () => openReportList(String(testerId), 'test_case'));
+      btnDefects.addEventListener('click', () => openReportList(String(testerId), 'defect'));
+      meta1.append(btnCases, btnDefects);
+      const meta2 = createEl('div', { className: 'meta', html: `
+        <span class="badge">用例均分: ${num(testcaseAvg)}%</span>
+        <span class="badge">缺陷均分: ${num(defectAvg)}%</span>
+        <span class="badge">总体: ${num(overallAvg)}%</span>
+      `});
+
+      const fbText = (fbEntry && fbEntry.feedback) || (resultEntry && resultEntry.textual_feedback_aggregated) || '';
+      const feedbackTitle = createEl('div', { className: 'small', text: '自动生成的改进反馈' });
+      const fbWrap = createEl('div');
+      if (fbText && fbText.length > 160) {
+        const snippet = createEl('div', { className: 'feedback', text: fbText.slice(0, 160) + '…' });
+        const readMore = createEl('button', { className: 'read-more', text: '查看完整反馈' });
+        readMore.addEventListener('click', () => {
+          const modal = document.getElementById('feedbackModal');
+          document.getElementById('modalFeedbackContent').textContent = fbText;
+          modal.style.display = 'flex';
+        });
+        fbWrap.append(snippet, readMore);
+      } else {
+        fbWrap.appendChild(createEl('div', { className: 'feedback', text: fbText || '无' }));
+      }
+
+      // 可选：显示报告数量与简表（按需开启）
+      // const details = (resultEntry && Array.isArray(resultEntry.detailed_results)) ? resultEntry.detailed_results : [];
+      // if (details.length) {
+      //   const sec = createEl('details');
+      //   const sum = createEl('summary', { text: `报告明细 (${details.length})` });
+      //   const list = createEl('div', { className: 'small' });
+      //   list.innerHTML = details.slice(0, 50).map(r => {
+      //     const id = r.report_id || '';
+      //     const type = r.report_type || '';
+      //     const score = (r.score_result && r.score_result.score_percentage) || 0;
+      //     return `<div>【${type}】<code>${id}</code> - ${num(score)}%</div>`;
+      //   }).join('');
+      //   sec.append(sum, list);
+      //   body.appendChild(sec);
+      // }
+
+      body.append(meta1, meta2, feedbackTitle, fbWrap);
+      card.append(header, body);
+      return card;
+    }
+
+    // ===== 报告列表与详情 =====
+    let gSummary = null, gResults = null, gFeedback = null, gAllowedSet = null;
+
+    // 统计报告中 checklist 通过/总计
+    function getChecklistStats(report) {
+      let passed = 0, total = 0;
+      const fe = report && report.final_evaluation;
+      if (fe && typeof fe === 'object') {
+        Object.keys(fe).forEach(category => {
+          const indicators = Array.isArray(fe[category]) ? fe[category] : [];
+          indicators.forEach(ind => {
+            const checkpoints = (ind && ind.checkpoints) || [];
+            checkpoints.forEach(cp => {
+              total += 1;
+              if (cp && !!cp.value) passed += 1;
+            });
+          });
+        });
+      }
+      return { passed, total };
+    }
+
+    function getTesterReports(testerId, typeFilter) {
+      const entry = gResults && gResults[testerId];
+      const list = Array.isArray(entry && entry.detailed_results) ? entry.detailed_results : [];
+      if (!typeFilter) return list;
+      return list.filter(r => (r && r.report_type) === typeFilter);
+    }
+
+    // 计算给定报告列表中 checklist 平均通过点数（按报告平均，保留两位小数）
+    function averagePassedCheckpoints(reports) {
+      let totalPassed = 0;
+      let reportCount = 0;
+      (reports || []).forEach(r => {
+        const st = getChecklistStats(r);
+        totalPassed += st.passed;
+        reportCount += 1;
+      });
+      if (!reportCount) return 0;
+      const avg = totalPassed / reportCount;
+      return Number(avg.toFixed(2));
+    }
+
+    // 生成导出数据：每行 [testerId, 用例平均通过点数, 缺陷平均通过点数]
+    function computeExportRows() {
+      const rows = [];
+      if (!gResults || typeof gResults !== 'object') return rows;
+      let keys = uniqueKeys(gResults, gFeedback);
+      if (gAllowedSet) keys = keys.filter(k => gAllowedSet.has(String(k)));
+      keys.forEach(testerId => {
+        const tcReports = getTesterReports(testerId, 'test_case');
+        const dfReports = getTesterReports(testerId, 'defect');
+        const tcAvg = averagePassedCheckpoints(tcReports);
+        const dfAvg = averagePassedCheckpoints(dfReports);
+        rows.push([String(testerId), tcAvg, dfAvg]);
+      });
+      return rows;
+    }
+
+    function exportToCSV(rows, filename) {
+      const header = ['测试人员编号','用例平均通过点数','缺陷平均通过点数'];
+      const csv = [header].concat(rows).map(r => r.map(v => {
+        const s = String(v ?? '');
+        if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      }).join(',')).join('\n');
+      const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function exportToExcelOrCSV(rows, baseName) {
+      const data = [['测试人员编号','用例平均通过点数','缺陷平均通过点数']].concat(rows);
+      if (window.XLSX && XLSX.utils && XLSX.writeFile) {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        XLSX.utils.book_append_sheet(wb, ws, '导出');
+        XLSX.writeFile(wb, `${baseName}.xlsx`);
+      } else {
+        exportToCSV(rows, `${baseName}.csv`);
+      }
+    }
+
+    function openReportList(testerId, type) {
+      const modal = document.getElementById('reportListModal');
+      const title = document.getElementById('reportListTitle');
+      const mount = document.getElementById('reportListContent');
+      const typeName = type === 'defect' ? '缺陷' : '测试用例';
+      title.textContent = `测试人员 #${testerId} 的${typeName}列表`;
+      mount.innerHTML = '';
+
+      const reports = getTesterReports(testerId, type);
+      if (!reports.length) {
+        mount.innerHTML = '<div class="hint">无数据</div>';
+        modal.style.display = 'flex';
+        return;
+      }
+
+      const table = createEl('table');
+      const thead = createEl('thead');
+      thead.innerHTML = `<tr>
+        <th style="width: 160px;">报告ID</th>
+        <th style="width: 100px;">类型</th>
+        <th style="width: 120px;">得分</th>
+        <th style="width: 140px;">Checklist 通过/总计</th>
+        <th>操作</th>
+      </tr>`;
+      const tbody = createEl('tbody');
+
+      reports.forEach(r => {
+        const tr = createEl('tr');
+        const score = (r && r.score_result && r.score_result.score_percentage) || 0;
+        // 计算 checklist 通过/总计（无检查点显示 0/0）
+        const st = getChecklistStats(r);
+        const checklistText = `${st.passed}/${st.total}`;
+        tr.append(
+          createEl('td', { text: r.report_id || '' }),
+          createEl('td', { text: (r.report_type === 'defect' ? '缺陷' : '测试用例') }),
+          createEl('td', { html: `<span class="score">${num(score)}%</span>` }),
+          createEl('td', { text: checklistText }),
+          (() => {
+            const td = createEl('td');
+            const btn = createEl('button', { className: 'primary', text: '查看评分点' });
+            btn.addEventListener('click', () => openReportDetail(r));
+            td.appendChild(btn);
+            return td;
+          })()
+        );
+        tbody.appendChild(tr);
+      });
+
+      table.append(thead, tbody);
+      mount.appendChild(table);
+      modal.style.display = 'flex';
+    }
+
+    function openReportDetail(report) {
+      const modal = document.getElementById('reportDetailModal');
+      const title = document.getElementById('reportDetailTitle');
+      const mount = document.getElementById('reportDetailContent');
+      const controls = document.getElementById('reportDetailControls');
+      title.textContent = `报告 ${report.report_id || ''} （${report.report_type === 'defect' ? '缺陷' : '测试用例'}）评分点`;
+
+      const finalEval = report && report.final_evaluation;
+      const scorePct = (report && report.score_result && report.score_result.score_percentage) || 0;
+      mount.innerHTML = '';
+      controls.innerHTML = '';
+
+      if (!finalEval || typeof finalEval !== 'object') {
+        mount.innerHTML = '<div class="hint">未找到评分明细。</div>';
+        modal.style.display = 'flex';
+        return;
+      }
+
+      // 构造扁平 checkpoint 列表
+      const items = [];
+      Object.keys(finalEval).forEach(category => {
+        const indicators = Array.isArray(finalEval[category]) ? finalEval[category] : [];
+        indicators.forEach(ind => {
+          const indId = ind && ind.id;
+          (ind.checkpoints || []).forEach((cp, idx) => {
+            items.push({
+              category,
+              indicator_id: indId,
+              checkpoint_id: (indId ? `${indId}-${idx+1}` : `C-${idx+1}`),
+              description: cp.description || '',
+              value: !!cp.value,
+              reasoning: cp.reasoning || ''
+            });
+          });
+        });
+      });
+
+      // 过滤与搜索控件
+      const filterWrap = createEl('div', { className: 'toolbar' });
+      const onlyFailed = createEl('input', { attrs: { type: 'checkbox', id: 'onlyFailed' } });
+      const labelFailed = createEl('label', { text: '只看未通过', attrs: { for: 'onlyFailed' } });
+      const search = createEl('input', { attrs: { type: 'text', placeholder: '搜索检查点描述/理由' } });
+      search.style.flex = '1';
+      const btnRaw = createEl('button', { className: 'primary', text: '查看原始内容' });
+      btnRaw.addEventListener('click', () => openOriginalContent(report));
+      filterWrap.append(onlyFailed, labelFailed, search, btnRaw);
+      controls.appendChild(filterWrap);
+
+      const table = createEl('table');
+      const thead = createEl('thead');
+      thead.innerHTML = `<tr>
+        <th style="width: 120px;">检查点ID</th>
+        <th>描述</th>
+        <th style="width: 80px;">结果</th>
+        <th style="width: 280px;">理由</th>
+      </tr>`;
+      const tbody = createEl('tbody');
+
+      function renderRows() {
+        const f = String(search.value || '').trim().toLowerCase();
+        tbody.innerHTML = '';
+        items
+          .filter(it => (!onlyFailed.checked || it.value === false))
+          .filter(it => !f || (String(it.description||'').toLowerCase().includes(f) || String(it.reasoning||'').toLowerCase().includes(f)))
+          .forEach(it => {
+            const tr = createEl('tr');
+            const val = it.value ? 'true' : 'false';
+            const valHtml = it.value ? '<span style="color:#10b981;font-weight:700">true</span>' : '<span style="color:#ef4444;font-weight:700">false</span>';
+            tr.append(
+              createEl('td', { text: it.checkpoint_id }),
+              createEl('td', { text: it.description }),
+              createEl('td', { html: valHtml }),
+              createEl('td', { text: it.reasoning })
+            );
+            tbody.appendChild(tr);
+          });
+      }
+      search.addEventListener('input', renderRows);
+      onlyFailed.addEventListener('change', renderRows);
+
+      table.append(thead, tbody);
+      const headerInfo = createEl('div', { className: 'small', html: `得分：<span class="score">${num(scorePct)}%</span>，检查点总数：${items.length}` });
+      mount.append(headerInfo, table);
+      renderRows();
+      modal.style.display = 'flex';
+    }
+
+    // ===== 原始内容悬浮对话框 =====
+    function openOriginalContent(report) {
+      const dlg = document.getElementById('floatingOriginal');
+      const title = document.getElementById('floatingTitle');
+      const content = document.getElementById('floatingContent');
+      let original = (report && report.metadata && report.metadata.original_report_data) || null;
+      title.textContent = `原始内容：${report.report_id || ''}（${report.report_type === 'defect' ? '缺陷' : '测试用例'}）`;
+      if (!original || typeof original !== 'object') {
+        content.textContent = '未找到原始内容。';
+      } else {
+        try { content.textContent = JSON.stringify(original, null, 2); }
+        catch (_) { content.textContent = String(original); }
+      }
+      // 显示
+      dlg.style.display = 'flex';
+      // 若第一次打开，设置默认位置
+      if (!dlg.hasAttribute('data-initialized')) {
+        dlg.style.left = 'auto';
+        dlg.style.right = '40px';
+        dlg.style.top = '80px';
+        dlg.setAttribute('data-initialized', '1');
+      }
+    }
+
+    async function loadAll() {
+      const summaryPath = document.getElementById('summaryPath').value.trim();
+      const resultPath = document.getElementById('resultPath').value.trim();
+      const feedbackPath = document.getElementById('feedbackPath').value.trim();
+      const summaryMount = document.getElementById('summaryMount');
+      const testersMount = document.getElementById('testersMount');
+
+      summaryMount.innerHTML = '<div class="hint">加载评估摘要...</div>';
+      testersMount.innerHTML = '<div class="hint">加载评估结果...</div>';
+
+      try {
+        const url = new URL(window.location.href);
+        const project = url.searchParams.get('project');
+        const [summary, results, feedback, allowedSet] = await Promise.all([
+          fetchJSON(summaryPath),
+          fetchJSON(resultPath),
+          fetchJSON(feedbackPath),
+          fetchAllowedSet(project),
+        ]);
+
+        gSummary = summary; gResults = results; gFeedback = feedback; gAllowedSet = allowedSet;
+
+        // 摘要
+        summaryMount.innerHTML = '';
+        summaryMount.appendChild(buildSummaryPanel(summary || {}));
+
+        // 测试者卡片
+        const grid = createEl('div', { className: 'grid' });
+        let keys = uniqueKeys(results, feedback);
+        if (allowedSet) keys = keys.filter(k => allowedSet.has(String(k)));
+
+        // 搜索
+        const searchInput = document.getElementById('searchInput');
+        function render(filter = '') {
+          grid.innerHTML = '';
+          const f = filter.trim().toLowerCase();
+          keys
+            .filter(k => !f || String(k).toLowerCase().includes(f))
+            .forEach(k => {
+              const card = buildTesterCard(
+                k,
+                (results && results[k]) || null,
+                (feedback && feedback[k]) || null
+              );
+              grid.appendChild(card);
+            });
+        }
+        searchInput.addEventListener('input', () => render(searchInput.value));
+        render('');
+
+        testersMount.innerHTML = '';
+        testersMount.appendChild(grid);
+      } catch (e) {
+        summaryMount.innerHTML = `<div class="hint" style="color: var(--danger)">加载失败: ${e.message}</div>`;
+        testersMount.innerHTML = `<div class="hint" style="color: var(--danger)">加载失败: ${e.message}</div>`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btnLoad').addEventListener('click', loadAll);
+      const btnExport = document.getElementById('btnExport');
+      if (btnExport) {
+        btnExport.addEventListener('click', () => {
+          const rows = computeExportRows();
+          exportToExcelOrCSV(rows, '评价结果导出');
+        });
+      }
+      // 识别 ?project 参数
+      const url = new URL(window.location.href);
+      const project = url.searchParams.get('project');
+      if (project) {
+        const summaryPath = document.getElementById('summaryPath');
+        const resultPath = document.getElementById('resultPath');
+        const feedbackPath = document.getElementById('feedbackPath');
+        if (summaryPath && summaryPath.value.includes('/api/textual/summary')) summaryPath.value = `/api/textual/summary?project=${encodeURIComponent(project)}`;
+        if (resultPath && resultPath.value.includes('/api/textual/results')) resultPath.value = `/api/textual/results?project=${encodeURIComponent(project)}`;
+        if (feedbackPath && feedbackPath.value.includes('/api/textual/feedback')) feedbackPath.value = `/api/textual/feedback?project=${encodeURIComponent(project)}`;
+      }
+      // 默认自动加载
+      loadAll();
+      const modal = document.getElementById('feedbackModal');
+      const modalClose = document.getElementById('modalClose');
+      if (modal && modalClose) {
+        const closeModal = () => { modal.style.display = 'none'; };
+        modalClose.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+      }
+
+      const reportListModal = document.getElementById('reportListModal');
+      const reportListClose = document.getElementById('reportListClose');
+      if (reportListModal && reportListClose) {
+        const close = () => { reportListModal.style.display = 'none'; };
+        reportListClose.addEventListener('click', close);
+        reportListModal.addEventListener('click', (e) => { if (e.target === reportListModal) close(); });
+      }
+
+      const reportDetailModal = document.getElementById('reportDetailModal');
+      const reportDetailClose = document.getElementById('reportDetailClose');
+      if (reportDetailModal && reportDetailClose) {
+        const close = () => { reportDetailModal.style.display = 'none'; };
+        reportDetailClose.addEventListener('click', close);
+        reportDetailModal.addEventListener('click', (e) => { if (e.target === reportDetailModal) close(); });
+      }
+
+      // 悬浮对话框拖动与关闭
+      (function initFloatingDialog() {
+        const dlg = document.getElementById('floatingOriginal');
+        const header = document.getElementById('floatingHeader');
+        const close = document.getElementById('floatingClose');
+        if (!dlg || !header || !close) return;
+        close.addEventListener('click', () => { dlg.style.display = 'none'; });
+        let dragging = false; let startX = 0; let startY = 0; let origX = 0; let origY = 0;
+        header.addEventListener('mousedown', (ev) => {
+          dragging = true;
+          startX = ev.clientX; startY = ev.clientY;
+          const rect = dlg.getBoundingClientRect();
+          origX = rect.left; origY = rect.top;
+          document.body.style.userSelect = 'none';
+        });
+        window.addEventListener('mousemove', (ev) => {
+          if (!dragging) return;
+          const dx = ev.clientX - startX; const dy = ev.clientY - startY;
+          dlg.style.left = Math.max(0, origX + dx) + 'px';
+          dlg.style.top = Math.max(0, origY + dy) + 'px';
+          dlg.style.right = 'auto';
+        });
+        window.addEventListener('mouseup', () => {
+          if (!dragging) return;
+          dragging = false;
+          document.body.style.userSelect = '';
+        });
+      })();
+    });
+  </script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="row" style="gap: 12px; align-items: flex-end;">
+        <div style="flex:1">
+          <label for="summaryPath">摘要 API</label>
+          <input id="summaryPath" type="text" value="/api/textual/summary" style="width:100%" />
+        </div>
+        <div style="flex:1">
+          <label for="resultPath">结果 API</label>
+          <input id="resultPath" type="text" value="/api/textual/results" style="width:100%" />
+        </div>
+        <div style="flex:1">
+          <label for="feedbackPath">反馈 API</label>
+          <input id="feedbackPath" type="text" value="/api/textual/feedback" style="width:100%" />
+        </div>
+        <div style="flex:0 0 auto">
+          <button id="btnLoad" class="primary">加载数据</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 10px; gap: 12px; align-items: center;">
+        <button id="btnExport" class="primary">导出结果 (Excel/CSV)</button>
+      </div>
+      <div class="row" style="margin-top: 10px;">
+        <label for="searchInput">筛选测试人员</label>
+        <input id="searchInput" type="text" placeholder="按测试人员ID筛选" style="flex:1" />
+      </div>
+      <div class="hint" style="margin-top:6px">提示：建议以本目录为站点根通过本地静态服务器访问（例如在仓库根目录执行：python3 -m http.server 8000），否则浏览器可能因安全策略阻止读取本地文件。</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <header>评估摘要</header>
+      <div class="panel-body" id="summaryMount"></div>
+    </section>
+    <section class="panel">
+      <header>测试人员得分与反馈</header>
+      <div class="panel-body" id="testersMount"></div>
+    </section>
+  </main>
+
+  <div id="feedbackModal" class="modal-backdrop">
+    <div class="modal-content">
+      <header class="modal-header">
+        <h4>完整反馈</h4>
+        <span id="modalClose" class="modal-close">&times;</span>
+      </header>
+      <div class="modal-body">
+        <p id="modalFeedbackContent"></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="reportListModal" class="modal-backdrop">
+    <div class="modal-content">
+      <header class="modal-header">
+        <h4 id="reportListTitle">报告列表</h4>
+        <span id="reportListClose" class="modal-close">&times;</span>
+      </header>
+      <div class="modal-body" id="reportListContent"></div>
+    </div>
+  </div>
+
+  <div id="reportDetailModal" class="modal-backdrop">
+    <div class="modal-content">
+      <header class="modal-header">
+        <h4 id="reportDetailTitle">评分点详情</h4>
+        <span id="reportDetailClose" class="modal-close">&times;</span>
+      </header>
+      <div class="modal-body">
+        <div id="reportDetailControls" class="toolbar"></div>
+        <div id="reportDetailContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 悬浮可拖动的原始内容对话框 -->
+  <div id="floatingOriginal" class="floating-dialog">
+    <div id="floatingHeader" class="floating-header">
+      <span id="floatingTitle">原始内容</span>
+      <span id="floatingClose" class="modal-close">&times;</span>
+    </div>
+    <div class="floating-body">
+      <pre id="floatingContent"></pre>
+    </div>
+  </div>
+</body>
+</html>
+
+

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>项目可见测试人员管理</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#111827; --panel-2:#0b1220; --border:#1f2937; --text:#e5e7eb; --muted:#94a3b8; --accent:#22c55e; --danger:#ef4444; }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans"}
+    header{position:sticky;top:0;z-index:10;background:var(--panel-2);border-bottom:1px solid var(--border)}
+    .container{max-width:1100px;margin:0 auto;padding:16px}
+    .title{margin:0;font-size:18px;font-weight:700}
+    .hint{color:var(--muted);font-size:12px;margin-top:6px}
+    main{max-width:1100px;margin:14px auto;padding:0 16px 24px}
+    .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+    .panel header{background:var(--panel-2);border-bottom:1px solid var(--border);padding:10px 14px;font-weight:600}
+    .panel .body{padding:12px 14px}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+    input[type="text"]{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:#0f1b2b;color:var(--text)}
+    button{padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:#0b1b2f;color:var(--text);cursor:pointer}
+    button.primary{background:#0a2a17;border-color:#12351f}
+    button.danger{background:#311414;border-color:#3b1f1f}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left}
+    th{background:#0f1628}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid #1e293b;color:#cbd5e1;background:#0f1b2b;font-size:11px}
+    .ok{color:#22c55e}
+    .err{color:#ef4444}
+  </style>
+  <script>
+    async function fetchJSON(url){ const r=await fetch(url); if(!r.ok) throw new Error(`${url} (${r.status})`); return r.json(); }
+    async function putJSON(url, body){ const r=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); if(!r.ok) throw new Error(`${url} (${r.status})`); return r.json(); }
+    function createEl(tag,opts={}){ const el=document.createElement(tag); if(opts.className) el.className=opts.className; if(opts.text) el.textContent=opts.text; if(opts.html) el.innerHTML=opts.html; if(opts.attrs) Object.entries(opts.attrs).forEach(([k,v])=>el.setAttribute(k,v)); return el; }
+
+    let gProject = null;
+    let gAllTesters = [];
+    let gAllowed = null; // null=全部；数组=白名单
+
+    function parseProject(){ const u=new URL(window.location.href); return u.searchParams.get('project')||'app1'; }
+
+    async function loadAll(){
+      const project = parseProject();
+      gProject = project;
+      // 拉项目设置
+      const settings = await fetchJSON(`/api/settings?project=${encodeURIComponent(project)}`);
+      gAllowed = settings.allowed_tester_ids; // 可能为 null
+      // 拉三个维度之一，聚合 tester 列表（文本性结果包含全部 tester 键值最全）
+      let testers = [];
+      try{
+        const textual = await fetchJSON(`/api/textual/results?project=${encodeURIComponent(project)}`);
+        testers = Object.keys(textual||{});
+      }catch(_){/* 忽略 */}
+      if (testers.length === 0){
+        try{
+          const comp = await fetchJSON(`/api/competitive/results?project=${encodeURIComponent(project)}`);
+          testers = Array.isArray(comp) ? Array.from(new Set(comp.map(x=>String(x.tester_id||''))).values()).filter(Boolean) : [];
+        }catch(_){/* 忽略 */}
+      }
+      gAllTesters = testers.sort((a,b)=>(isNaN(+a)||isNaN(+b))?a.localeCompare(b):(+a-+b));
+      render();
+    }
+
+    function isChecked(tid){ if (gAllowed===null) return true; return gAllowed.includes(String(tid)); }
+
+    function render(){
+      const list = document.getElementById('list');
+      const title = document.getElementById('projectTitle');
+      const status = document.getElementById('status');
+      title.textContent = `项目：${gProject}`;
+      status.textContent = gAllowed===null ? '当前模式：显示全部测试人员' : `当前模式：白名单（${gAllowed.length} 人）`;
+      list.innerHTML='';
+      const table=createEl('table');
+      const thead=createEl('thead');
+      thead.innerHTML='<tr><th style="width:120px">测试人员ID</th><th>是否显示</th></tr>';
+      const tbody=createEl('tbody');
+      gAllTesters.forEach(tid=>{
+        const tr=createEl('tr');
+        tr.append(createEl('td',{text:tid}));
+        const td=createEl('td');
+        const cb=document.createElement('input');
+        cb.type='checkbox'; cb.checked=isChecked(tid);
+        cb.addEventListener('change',()=>onToggle(tid,cb.checked));
+        td.appendChild(cb); tr.appendChild(td);
+        tbody.appendChild(tr);
+      });
+      table.append(thead,tbody);
+      list.appendChild(table);
+    }
+
+    function onToggle(tid,checked){
+      if (gAllowed===null){
+        // 从“全部可见”切换到白名单
+        gAllowed = gAllTesters.slice();
+      }
+      const s=new Set(gAllowed.map(String));
+      if (checked) s.add(String(tid)); else s.delete(String(tid));
+      gAllowed = Array.from(s);
+    }
+
+    async function save(){
+      const project=parseProject();
+      const body={ allowed_tester_ids: gAllowed }; // 允许为 null 表示全部
+      const res=await putJSON(`/api/settings?project=${encodeURIComponent(project)}`, body);
+      const msg=document.getElementById('msg');
+      msg.textContent='保存成功'; msg.className='ok';
+      setTimeout(()=>{ msg.textContent=''; }, 1500);
+    }
+
+    function showAll(){ gAllowed=null; render(); }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h3 class="title">项目可见测试人员管理</h3>
+      <div class="hint">在此勾选允许显示的测试人员；未勾选者在“文本性/充分性/竞争性”三个维度页面中将被过滤隐藏。通过 URL 参数 ?project= 切换项目。</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <header id="projectTitle">项目：</header>
+      <div class="body">
+        <div class="toolbar">
+          <input id="projectInput" type="text" placeholder="project（默认 app1）" onblur="if(this.value){location.search='?project='+encodeURIComponent(this.value)}" />
+          <button class="primary" onclick="save()">保存设置</button>
+          <button onclick="showAll()">显示全部</button>
+          <span id="status" class="pill"></span>
+          <span id="msg" class="pill"></span>
+        </div>
+        <div id="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', loadAll);
+  </script>
+</body>
+</html>
+
+

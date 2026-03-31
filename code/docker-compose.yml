@@ -1,0 +1,15 @@
+version: "3.8"
+services:
+  report-web:
+    build: .
+    image: test-report-multi-eval:latest
+    container_name: test-report-multi-eval
+    ports:
+      - "8080:8000"
+    volumes:
+      - ./data:/app/data
+      - ./viewer:/app/viewer:ro
+    environment:
+      - TZ=Asia/Shanghai
+    restart: unless-stopped
+
